@@ -72,7 +72,7 @@ public:
 	const wchar_t* GetCarName() const { return m_CarData->GetCarName(); }
 
 	inline unsigned int GetLuaFileCount() const { return m_LuaFiles.size(); }
-	inline size_t GetLuaFileLength(const unsigned int fileID) const { return m_LuaFiles[fileID].length(); }
+	inline unsigned int GetLuaFileLength(const unsigned int fileID) const { return static_cast<unsigned int>(m_LuaFiles[fileID].length()); }
 	inline std::string GetLuaFile(const unsigned int fileID) const { return m_LuaFiles[fileID]; }
 
 	inline std::wstring GetLocale() const { return m_Locale; }

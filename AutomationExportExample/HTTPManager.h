@@ -2,7 +2,7 @@
 
 #include <string>
 
-#ifdef ARCHITECHTURE_x64
+#ifdef ARCHITECTURE_x64
 //#define CPPHTTPLIB_OPENSSL_SUPPORT
 #endif
 

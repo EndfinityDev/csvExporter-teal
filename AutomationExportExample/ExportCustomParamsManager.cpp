@@ -332,14 +332,14 @@ void ExportCustomParamsManager::ParseParameterList(const json& array, ExportCust
 				std::vector<int> allowedStatuses = { 200 };
 
 				if (web.contains("allowedStatuses") && web["allowedStatuses"].is_array())
-				{
-					try {
-						std::vector<int> allowedStatuses = web["allowedStatuses"].get<std::vector<int>>();
-					}
-					catch (const nlohmann::json::type_error& e) {
-						Logger::GetLogger()->Log(L"[ExportCustomParamsManager] Failed to parse JSON file: " + StringConverter::to_wstring(e.what()));
-					}
-				}
+								{
+									try {
+										allowedStatuses = web["allowedStatuses"].get<std::vector<int>>();
+									}
+									catch (const nlohmann::json::type_error& e) {
+										Logger::GetLogger()->Log(L"[ExportCustomParamsManager] Failed to parse JSON file: " + StringConverter::to_wstring(e.what()));
+									}
+								}
 
 				bool textOnFail = false;
 				if (web.contains("textOnFail") && web["textOnFail"].is_boolean())

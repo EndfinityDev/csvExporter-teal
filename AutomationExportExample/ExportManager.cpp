@@ -4,6 +4,11 @@
 ************************************************** */
 
 #include "stdafx.h"
+
+#define _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
+#include <codecvt>
+#undef _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
+
 #include <fstream>
 #include <sstream>
 
@@ -402,14 +407,13 @@ bool AuExpManager::LoadDataResource()
 
 	std::wstring dataW;
 	dataW.resize(size * sizeof(wchar_t), 0);
-	int result = MultiByteToWideChar(CP_UTF8, 0, dataA, strlen(dataA), &dataW[0], dataW.size());
+	int result = MultiByteToWideChar(CP_UTF8, 0, dataA, static_cast<int>(strlen(dataA)), &dataW[0], static_cast<int>(dataW.size()));
 
-	if (result <= 0)
-	{
-		throw new std::exception("Failed to convert resource to wide char. File: ExportManager.cpp, line: " + (__LINE__ - 4));
-	}
-
-	//return ParseDataJSON(dataW);
+		if (result <= 0)
+		{
+			Logger::GetLogger()->Log(L"[ExportManager] Failed to convert dataset resource to wide char");
+			return false;
+		}
 
 	json jsonData;
 	if (!JSONFileManager::TryParseJSONData(dataW, &jsonData))
@@ -582,12 +586,13 @@ bool AuExpManager::LoadTranslationResource()
 
 	std::wstring dataW;
 	dataW.resize(size * sizeof(wchar_t), 0);
-	int result = MultiByteToWideChar(CP_UTF8, 0, dataA, strlen(dataA), &dataW[0], dataW.size());
+	int result = MultiByteToWideChar(CP_UTF8, 0, dataA, static_cast<int>(strlen(dataA)), &dataW[0], static_cast<int>(dataW.size()));
 
-	if (result <= 0)
-	{
-		throw new std::exception("Failed to convert resource to wide char. File: ExportManager.cpp, line: " + (__LINE__ - 4));
-	}
+		if (result <= 0)
+		{
+			Logger::GetLogger()->Log(L"[ExportManager] Failed to convert translations resource to wide char");
+			return false;
+		}
 
 	json jsonData;
 	if (!JSONFileManager::TryParseJSONData(dataW, &jsonData))
@@ -746,15 +751,17 @@ void AuExpManager::SaveMesh(const AuCarExpMesh* mesh, const wchar_t* name)
 
 const wchar_t* AuExpManager::GetExportDirectory()
 {
+	static std::wstring result;
 	TCHAR path[MAX_PATH];
 	if (SHGetFolderPathW(0, CSIDL_LOCAL_APPDATA, 0, SHGFP_TYPE_CURRENT, path) == S_OK)
 	{
-		std::wstring exportDirectory = path + APPDATA_EXPORTER_DIR + L"\\Exports";
-		return exportDirectory.c_str();
+		result = path + APPDATA_EXPORTER_DIR + L"\\Exports";
+		return result.c_str();
 	}
 	else
 	{
-		return L"";
+		result = L"";
+		return result.c_str();
 	}
 }
 
@@ -823,22 +830,17 @@ void AuExpManager::AddLuaFiles(const AuCarExpArray<AuCarLuaDataFile>& data)
 {
 	size_t fileCount = data.GetCount();
 
-	std::locale locale(std::locale(std::locale::classic(), new std::codecvt_utf8_utf16<wchar_t>));
+	std::locale locale;
 	if (!m_Locale.empty())
 	{
-		std::wstring_convert<std::codecvt_utf8_utf16<wchar_t>, wchar_t> converter;
-		std::string localeNameA = converter.to_bytes(m_Locale);
 		try
 		{
+			std::string localeNameA = StringConverter::to_utf8string(m_Locale);
 			std::locale baseLocale(localeNameA);
-			//std::locale localeWithUTF16(baseLocale, new std::codecvt_utf8_utf16<wchar_t>);
 			locale = std::locale(baseLocale, new std::codecvt_utf8_utf16<wchar_t>);
-			//outputFile.imbue(localeWithUTF16);
 		}
 		catch (const std::runtime_error&)
 		{
-			//outputFile.imbue(std::locale(std::locale::classic(), new std::codecvt_utf8_utf16<wchar_t>));
-			//locale = std::locale(std::locale::classic(), new std::codecvt_utf8_utf16<wchar_t>);
 			Logger::GetLogger()->Log(L"[ExportManager] Failed to set Lua file locale, using default");
 		}
 	}

@@ -1,10 +1,14 @@
 #include "CSVManager.h"
 
 #include "stdafx.h"
+
+#define _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
 #include <codecvt>
+#undef _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
 
 #include "BuildDate.h"
 #include "MessageBoxManager.h"
+#include "StringConverter.h"
 
 CSVManager::CSVManager(std::wstring filepath, std::wstring delimiter, bool requireSameHeader) :
 	m_FilePath(filepath),
@@ -98,22 +102,17 @@ void CSVManager::WriteData(std::wofstream& outputFile, std::vector<LuaDataHeader
 void CSVManager::Save(std::vector<LuaDataHeader>& luaDataHeaders) const
 {
 	std::wstring localeName = m_ExportManager->GetLocale();
-	std::locale locale(std::locale(std::locale::classic(), new std::codecvt_utf8_utf16<wchar_t>));
+	std::locale locale;
 	if (!localeName.empty())
 	{
-		std::wstring_convert<std::codecvt_utf8_utf16<wchar_t>, wchar_t> converter;
-		std::string localeNameA = converter.to_bytes(localeName);
 		try 
 		{
+			std::string localeNameA = StringConverter::to_utf8string(localeName);
 			std::locale baseLocale(localeNameA);
-			//std::locale localeWithUTF16(baseLocale, new std::codecvt_utf8_utf16<wchar_t>);
 			locale = std::locale(baseLocale, new std::codecvt_utf8_utf16<wchar_t>);
-			//outputFile.imbue(localeWithUTF16);
 		}
 		catch (const std::runtime_error&) 
 		{
-			//outputFile.imbue(std::locale(std::locale::classic(), new std::codecvt_utf8_utf16<wchar_t>));
-			//locale = std::locale(std::locale::classic(), new std::codecvt_utf8_utf16<wchar_t>);
 			Logger::GetLogger()->Log(L"[CSVManager] Failed to set CSV file locale. Using default");
 		}
 	}
@@ -125,7 +124,7 @@ void CSVManager::Save(std::vector<LuaDataHeader>& luaDataHeaders) const
 		if (m_RequireSameHeader)
 		{
 			std::wstring headerString = BuildCSVHeaderString(luaDataHeaders, locale);
-			bool isSameHeader = CheckSameHeader(headerString, locale);
+			bool isSameHeader = CheckSameHeader(headerString);
 			if (!isSameHeader)
 			{
 				// error out
@@ -157,11 +156,9 @@ void CSVManager::Save(std::vector<LuaDataHeader>& luaDataHeaders) const
 	}
 }
 
-bool CSVManager::CheckSameHeader(const std::wstring& headerString, const std::locale& locale) const
+bool CSVManager::CheckSameHeader(const std::wstring& headerString) const
 {
 	std::wifstream readFileStream(m_FilePath.c_str(), std::ios::in | std::ios::binary);
-	readFileStream.imbue(locale);
-
 	bool isSameHeader = false;
 
 	std::wstring firstLine;
@@ -177,25 +174,7 @@ bool CSVManager::CheckSameHeader(const std::wstring& headerString, const std::lo
 		isSameHeader = firstLine == headerString;
 	}
 
-	/*
-	wchar_t currentChar;
-	size_t currentIndex = 0;
-	bool sameHeader = true;
-	while (readFileStream >> currentChar)
-	{
-		if (currentChar == L'\n' || currentChar == L'\r')
-			break;
-
-		if (currentChar != headerString[currentIndex])
-		{
-			sameHeader = false;
-			break;
-		}
-
-		currentIndex++;
-	}
-	*/
-
 	readFileStream.close();
 	return isSameHeader;
 }
+
