@@ -155,7 +155,7 @@ void RunInstallation(HWND hWnd)
         SendMessage(hWnd, WM_CLOSE, 0, 0);
     }
 
-    std::wstring appDataDir = std::wstring(path) + L"\\AutomationGame\\CSVExporter 2";
+    std::wstring appDataDir = std::wstring(path) + L"\\AutomationGame\\CSVExporter Teal";
     if (!InstallationManager::UnpackResource(IDR_README, appDataDir, InstallationManager::WriteFile, true, L"ReadMe.txt"))
     {
         MessageBox(hWnd, L"Failed to initialize application data. Exporter binaries have been installed successfully", L"Installation Failed", MB_OK | MB_ICONERROR);
@@ -177,7 +177,7 @@ void RunInstallation(HWND hWnd)
     SendMessage(hProgressBar, PBM_SETPOS, 100, 0);
 
     SetWindowText(hStatusText, L"Status: Installation Complete!");
-    //MessageBox(hWnd, L"The CSVExporter 2 was successfully installed!", L"Success", MB_OK | MB_ICONINFORMATION);
+    //MessageBox(hWnd, L"The CSVExporter Teal was successfully installed!", L"Success", MB_OK | MB_ICONINFORMATION);
 
     // Ask the user if they want to open the ReadMe file
     const std::wstring readmePath = appDataDir + L"\\ReadMe.txt";

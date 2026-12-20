@@ -16,8 +16,8 @@
 
 #include "DirectoryManager.h"
 
-//#define CSVE_LOGGER_PATH L"\\AutomationGame\\CSVExporter 2\\Logs\\"
-static const std::wstring LOGGER_PATH = L"\\AutomationGame\\CSVExporter 2\\Logs";
+//#define CSVE_LOGGER_PATH L"\\AutomationGame\\CSVExporter Teal\\Logs\\"
+static const std::wstring LOGGER_PATH = L"\\AutomationGame\\CSVExporter Teal\\Logs";
 
 class Logger {
 public:

@@ -1,10 +1,11 @@
-# CSVExporter 2
+# CSVExporter Teal
 
 An exporter plugin for [Automation: The Car Company Tycoon Game](https://automationgame.com/)
 that exports car data to CSV files for use in spreadsheets, analysis tools, and other
 external workflows.
 
-This is a heavily reworked edition of the original [Exporter SDK](https://github.com/AutomationStaff/ExporterSDK).
+This is a vibecoded version of [CSVExporter Teal](https://github.com/EndfinityDev/csvExporter),
+which itself is a heavily reworked edition of the original [Exporter SDK](https://github.com/AutomationStaff/ExporterSDK).
 
 ---
 
@@ -21,7 +22,7 @@ This is a heavily reworked edition of the original [Exporter SDK](https://github
 ## Usage
 
 1. Once you have a car you're ready to export, open the car export screen in Automation
-   and select **CSVExporter 2** from the dropdown in the top-right corner of the screen.
+   and select **CSVExporter Teal** from the dropdown in the top-right corner of the screen.
 2. Fill out the export parameters to your liking (see [Export Parameters](#export-parameters) below)
    and press **Export**.
 3. Find the exported data in the AppData folder (see below). Tip: press the **Open Folder**
@@ -36,11 +37,11 @@ The `.dll` files are installed into:
 `[YOUR STEAM LOCATION]\Steam\steamapps\common\Automation\UE427\AutomationGame\Content\ExportPlugins`. **To uninstall**, simply delete the `csvExporter` `.dll` files from that folder.
 
 Exported files are saved to:
-`C:\Users\[USER]\AppData\Local\AutomationGame\CSVExporter 2\Exports`.
+`C:\Users\[USER]\AppData\Local\AutomationGame\CSVExporter Teal\Exports`.
 
 
 Example user files are extracted to:
-`C:\Users\[USER]\AppData\Local\AutomationGame\CSVExporter 2\UserFiles`. See these files to learn how to customize CSVExporter.
+`C:\Users\[USER]\AppData\Local\AutomationGame\CSVExporter Teal\UserFiles`. See these files to learn how to customize CSVExporter.
 
 ---
 
@@ -152,7 +153,7 @@ invokes one of the Python packaging scripts via `py`. If the `py` launcher isn't
 The plugin `.dll` is picked up automatically by Automation from its export plugins
 folder. Copy the built `.dll` into:
 `[YOUR STEAM LOCATION]\Steam\steamapps\common\Automation\UE427\AutomationGame\Content\ExportPlugins`.
-Start the game and select **CSVExporter 2** from the dropdown on the car export screen
+Start the game and select **CSVExporter Teal** from the dropdown on the car export screen
 to confirm it loaded.
 
 ---

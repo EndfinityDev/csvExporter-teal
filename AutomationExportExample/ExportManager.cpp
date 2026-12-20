@@ -21,7 +21,7 @@
 #include "ExportPrefs.h"
 #include "ExportCustomParamsManager.h"
 
-const std::wstring AuExpManager::APPDATA_EXPORTER_DIR = L"\\AutomationGame\\CSVExporter 2";
+const std::wstring AuExpManager::APPDATA_EXPORTER_DIR = L"\\AutomationGame\\CSVExporter Teal";
 const std::wstring AuExpManager::APPDATA_EXPORTER_PREFS_DIR = L"\\AutomationGame\\ExporterPrefs\\";
 const std::wstring AuExpManager::s_IllegalCharacters = L"\\/:?\"<>|";
 
