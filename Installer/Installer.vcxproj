@@ -328,6 +328,13 @@
     <ResourceCompile Include="resource.rc" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
-  <ImportGroup Label="ExtensionTargets">
-  </ImportGroup>
-</Project>
+    <ImportGroup Label="ExtensionTargets">
+    </ImportGroup>
+    <ItemGroup>
+      <ProjectReference Include="..\AutomationExportExample\AutomationExportExample.vcxproj">
+        <Project>{ceef8e75-b048-45b2-8a6a-233d8ec42ef7}</Project>
+        <Private>false</Private>
+        <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      </ProjectReference>
+    </ItemGroup>
+  </Project>

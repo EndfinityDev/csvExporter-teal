@@ -66,7 +66,7 @@ struct ExportCustomStringParamPrefs
         if (SHGetFolderPathW(0, CSIDL_LOCAL_APPDATA, 0, SHGFP_TYPE_CURRENT, path) == S_OK)
         {
             std::wstring prefsDir = path;
-            prefsDir += directory + L"CSVExporter2_CustomStrings.prefs";
+            prefsDir += directory + L"CSVExporterTeal_CustomStrings.prefs";
 
 
             FILE* file;
@@ -195,7 +195,7 @@ struct ExportCustomStringParamPrefs
                 
             }
 
-            std::wstring prefsFile = prefsDir + L"CSVExporter2_CustomStrings.prefs";
+            std::wstring prefsFile = prefsDir + L"CSVExporterTeal_CustomStrings.prefs";
 
             FILE* file;
             errno_t err = _wfopen_s(&file, prefsFile.c_str(), L"wb");
@@ -288,7 +288,7 @@ struct ExportCustomBoolParamPrefs
         if (SHGetFolderPathW(0, CSIDL_LOCAL_APPDATA, 0, SHGFP_TYPE_CURRENT, path) == S_OK)
         {
             std::wstring prefsDir = path;
-            prefsDir += directory + L"CSVExporter2_CustomBools.prefs";
+            prefsDir += directory + L"CSVExporterTeal_CustomBools.prefs";
 
 
             FILE* file;
@@ -400,7 +400,7 @@ struct ExportCustomBoolParamPrefs
                 }
             }
 
-            std::wstring prefsFile = prefsDir + L"CSVExporter2_CustomBools.prefs";
+            std::wstring prefsFile = prefsDir + L"CSVExporterTeal_CustomBools.prefs";
 
             FILE* file;
             errno_t err = _wfopen_s(&file, prefsFile.c_str(), L"wb");

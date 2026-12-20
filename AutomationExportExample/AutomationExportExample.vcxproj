@@ -136,49 +136,49 @@
     <LinkIncremental>true</LinkIncremental>
     <OutDir>$(SolutionDir)Builds\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)Bin\$(Configuration)_$(PlatformTarget)\</IntDir>
-    <TargetName>$(ProjectName)2_$(PlatformTarget)</TargetName>
+    <TargetName>$(ProjectName)_teal_$(PlatformTarget)</TargetName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug_AlRilma|Win32'">
     <LinkIncremental>true</LinkIncremental>
     <OutDir>$(SolutionDir)Builds\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)Bin\$(Configuration)_$(PlatformTarget)\</IntDir>
-    <TargetName>$(ProjectName)2_$(PlatformTarget)</TargetName>
+    <TargetName>$(ProjectName)_teal_$(PlatformTarget)</TargetName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <LinkIncremental>true</LinkIncremental>
     <OutDir>$(SolutionDir)Builds\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)Bin\$(Configuration)_$(PlatformTarget)\</IntDir>
-    <TargetName>$(ProjectName)2_$(PlatformTarget)</TargetName>
+    <TargetName>$(ProjectName)_teal_$(PlatformTarget)</TargetName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug_AlRilma|x64'">
     <LinkIncremental>true</LinkIncremental>
     <OutDir>$(SolutionDir)Builds\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)Bin\$(Configuration)_$(PlatformTarget)\</IntDir>
-    <TargetName>$(ProjectName)2_$(PlatformTarget)</TargetName>
+    <TargetName>$(ProjectName)_teal_$(PlatformTarget)</TargetName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <LinkIncremental>false</LinkIncremental>
     <OutDir>$(SolutionDir)Builds\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)Bin\$(Configuration)_$(PlatformTarget)\</IntDir>
-    <TargetName>$(ProjectName)2_$(PlatformTarget)</TargetName>
+    <TargetName>$(ProjectName)_teal_$(PlatformTarget)</TargetName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release_AlRilma|Win32'">
     <LinkIncremental>false</LinkIncremental>
     <OutDir>$(SolutionDir)Builds\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)Bin\$(Configuration)_$(PlatformTarget)\</IntDir>
-    <TargetName>$(ProjectName)2_$(PlatformTarget)</TargetName>
+    <TargetName>$(ProjectName)_teal_$(PlatformTarget)</TargetName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <LinkIncremental>false</LinkIncremental>
     <OutDir>$(SolutionDir)Builds\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)Bin\$(Configuration)_$(PlatformTarget)\</IntDir>
-    <TargetName>$(ProjectName)2_$(PlatformTarget)</TargetName>
+    <TargetName>$(ProjectName)_teal_$(PlatformTarget)</TargetName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release_AlRilma|x64'">
     <LinkIncremental>false</LinkIncremental>
     <OutDir>$(SolutionDir)Builds\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)Bin\$(Configuration)_$(PlatformTarget)\</IntDir>
-    <TargetName>$(ProjectName)2_$(PlatformTarget)</TargetName>
+    <TargetName>$(ProjectName)_teal_$(PlatformTarget)</TargetName>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>

@@ -21,10 +21,10 @@ def main():
         cwd = os.getcwd()
         if not os.path.exists(cwd + f"\\Builds\\.Distribution{buildNameAppendix}"):
             os.makedirs(cwd + f"\\Builds\\.Distribution{buildNameAppendix}")
-        archive = zipfile.ZipFile(cwd + f"\\Builds\\.Distribution{buildNameAppendix}\\csvExporter2{buildNameAppendix}.zip", mode="w", compression=zipfile.ZIP_DEFLATED)
+        archive = zipfile.ZipFile(cwd + f"\\Builds\\.Distribution{buildNameAppendix}\\csvExporter_teal{buildNameAppendix}.zip", mode="w", compression=zipfile.ZIP_DEFLATED)
 
-        archive.write(cwd + f"\\Builds\\Release{buildNameAppendix}\\csvExporter2_x64.dll", "csvExporter2_x64.dll")
-        archive.write(cwd + f"\\Builds\\Release{buildNameAppendix}\\csvExporter2_x86.dll", "csvExporter2_x86.dll")
+        archive.write(cwd + f"\\Builds\\Release{buildNameAppendix}\\csvExporter_teal_x64.dll", "csvExporter_teal_x64.dll")
+        archive.write(cwd + f"\\Builds\\Release{buildNameAppendix}\\csvExporter_teal_x86.dll", "csvExporter_teal_x86.dll")
         archive.write(cwd + "\\Docs\\ReadMe.txt", "ReadMe.txt")
 
         archive.write(cwd + f"\\AutomationExportExample\\Resources\\ExportExample.lua", "AutomationGame\\CSVExporter Teal\\UserFiles\\ExportExample.lua")
@@ -45,8 +45,8 @@ def main():
 
         archive.close()
 
-        shutil.copy2(cwd + f"\\Builds\\Installer\\Release{buildNameAppendix}\\Installer_x64.exe", cwd + f"\\Builds\\.Distribution{buildNameAppendix}\\CSVExporter2_Installer_x64{buildNameAppendix}.exe")
-        shutil.copy2(cwd + f"\\Builds\\Installer\\Release{buildNameAppendix}\\Installer_x86.exe", cwd + f"\\Builds\\.Distribution{buildNameAppendix}\\CSVExporter2_Installer_x86{buildNameAppendix}.exe")
+        shutil.copy2(cwd + f"\\Builds\\Installer\\Release{buildNameAppendix}\\Installer_x64.exe", cwd + f"\\Builds\\.Distribution{buildNameAppendix}\\csvExporter_teal_Installer_x64{buildNameAppendix}.exe")
+        shutil.copy2(cwd + f"\\Builds\\Installer\\Release{buildNameAppendix}\\Installer_x86.exe", cwd + f"\\Builds\\.Distribution{buildNameAppendix}\\csvExporter_teal_Installer_x86{buildNameAppendix}.exe")
         
         print("Packaging complete")
     except:

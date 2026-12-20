@@ -47,9 +47,9 @@ struct ExportPrefs
 		if (SHGetFolderPathW(0, CSIDL_LOCAL_APPDATA, 0, SHGFP_TYPE_CURRENT, path) == S_OK)
 		{
 			std::wstring prefsDir = path;
-			prefsDir += AuExpManager::APPDATA_EXPORTER_PREFS_DIR + L"CSVExporter2.prefs";
+			prefsDir += AuExpManager::APPDATA_EXPORTER_PREFS_DIR + L"CSVExporterTeal.prefs";
 
-			//std::wstring prefsFile = prefsDir + L"CSVExporter2.prefs";
+			//std::wstring prefsFile = prefsDir + L"CSVExporterTeal.prefs";
 
 			FILE* file;
 			errno_t err = _wfopen_s(&file, prefsDir.c_str(), L"rb");
@@ -119,7 +119,7 @@ struct ExportPrefs
 				}
 			}
 
-			std::wstring prefsFile = prefsDir + L"CSVExporter2.prefs";
+			std::wstring prefsFile = prefsDir + L"CSVExporterTeal.prefs";
 
 			FILE* file;
 			errno_t err = _wfopen_s(&file, prefsFile.c_str(), L"wb");

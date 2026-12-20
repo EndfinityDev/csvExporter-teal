@@ -88,7 +88,7 @@ bool VersionChecker::CheckNotificationPaused()
 
 		bool writeNewFile = false;
 
-		std::wstring timestampFile = prefsDir + L"CSVExporter2.tsc";
+		std::wstring timestampFile = prefsDir + L"CSVExporterTeal.tsc";
 
 		FILE* file;
 		errno_t err = _wfopen_s(&file, timestampFile.c_str(), L"rb");

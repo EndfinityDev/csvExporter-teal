@@ -58,7 +58,7 @@ AuCarExpErrorCode AuCarExportDLL::GetExporterVersion(unsigned int* VersionNumber
 //Gets the number of user-supplied strings that the plugin will be requesting
 AuCarExpErrorCode AuCarExportDLL::GetRequiredStringDataCount(unsigned int* retCount)
 {
-	Logger::CreateLogger(L"CSVExporter-PreInit.log", true);
+	Logger::CreateLogger(L"CSVExporterTeal-PreInit.log", true);
 	Logger::GetLogger()->Log(L"GetRequiredStringDataCount");
 
 	*retCount = ExporterStringData_Count;
@@ -79,7 +79,7 @@ AuCarExpErrorCode AuCarExportDLL::GetRequiredStringDataCount(unsigned int* retCo
 //Gets the user-supplied string information
 AuCarExpErrorCode AuCarExportDLL::GetRequiredStringData(AuCarExpArray<AuCarExpUIStringData>& stringData, wchar_t const* locale)
 {
-	Logger::CreateLogger(L"CSVExporter-PreInit.log", false);
+	Logger::CreateLogger(L"CSVExporterTeal-PreInit.log", false);
 	Logger::GetLogger()->Log(L"GetRequiredStringData");
 
 	unsigned int stringDataCount = ExporterStringData_Count;
@@ -169,7 +169,7 @@ AuCarExpErrorCode AuCarExportDLL::GetRequiredStringData(AuCarExpArray<AuCarExpUI
 AuCarExpErrorCode AuCarExportDLL::GetRequiredBoolDataCount(unsigned int* retCount)
 {
 	*retCount = ExporterBoolData_Count;
-	Logger::CreateLogger(L"CSVExporter-PreInit.log", false);
+	Logger::CreateLogger(L"CSVExporterTeal-PreInit.log", false);
 	Logger::GetLogger()->Log(L"GetRequiredBoolDataCount");
 
 	TCHAR path[MAX_PATH];
@@ -187,7 +187,7 @@ AuCarExpErrorCode AuCarExportDLL::GetRequiredBoolDataCount(unsigned int* retCoun
 //Gets the user-supplied boolean information
 AuCarExpErrorCode AuCarExportDLL::GetRequiredBoolData(AuCarExpArray<AuCarExpUIBoolData>& boolData, wchar_t const* locale)
 {
-	Logger::CreateLogger(L"CSVExporter-PreInit.log", false);
+	Logger::CreateLogger(L"CSVExporterTeal-PreInit.log", false);
 	Logger::GetLogger()->Log(L"GetRequiredBoolData");
 	unsigned int boolDataCount = ExporterBoolData_Count;
 
@@ -257,7 +257,7 @@ AuCarExpErrorCode AuCarExportDLL::GetExportDirectory(AuCarExpArray<wchar_t>& ret
 
 AuCarExpErrorCode AuCarExportDLL::BeginExport(const AuCarExpCarData* carData, AuCarExpArray<wchar_t>& retDir, unsigned int* retFlags)
 {
-	Logger::CreateLogger(L"CSVExporter2.log", true);
+	Logger::CreateLogger(L"CSVExporterTeal.log", true);
 	Logger::GetLogger()->Log(L"BeginExport");
 	AuExpManager::CreateInstance();
 	AuCarExpErrorCode error = AuExpManager::GetInstance()->Init(carData);

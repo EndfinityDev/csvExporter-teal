@@ -8,7 +8,7 @@
 
 #include "httplib.h"
 
-#define CSVE_HTTP_USER_AGENT "CSVExporter2"
+#define CSVE_HTTP_USER_AGENT "CSVExporterTeal"
 
 
 class HTTPManager
