@@ -472,7 +472,18 @@
   <ItemGroup>
     <Text Include="ReadMe.md" />
   </ItemGroup>
-  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+    <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+    <!-- Build the other platform after this one completes, so both DLLs are fresh
+         before the Installer's pre-build step packages them.
+         Skipped when _SkipCrossPlatformBuild is set (passed by the nested invocation). -->
+    <Target Name="BuildOtherPlatform" AfterTargets="Build" Condition="'$(_SkipCrossPlatformBuild)' != 'true'">
+      <PropertyGroup>
+        <_OtherPlatform Condition="'$(Platform)' == 'x64'">Win32</_OtherPlatform>
+        <_OtherPlatform Condition="'$(Platform)' != 'x64'">x64</_OtherPlatform>
+      </PropertyGroup>
+      <Exec Command='"$(MSBuildToolsPath)\MSBuild.exe" "$(MSBuildProjectFullPath)" /p:Configuration=$(Configuration) /p:Platform=$(_OtherPlatform) /p:SolutionDir=$(SolutionDir) /p:_SkipCrossPlatformBuild=true /v:minimal /nologo'
+            ContinueOnError="true" />
+    </Target>
 </Project>
