@@ -4,7 +4,7 @@ An exporter plugin for [Automation: The Car Company Tycoon Game](https://automat
 that exports car data to CSV files for use in spreadsheets, analysis tools, and other
 external workflows.
 
-This is a vibecoded version of [CSVExporter 2](https://github.com/endlessmodding/csvExporter),
+This is a vibecoded version of [CSVExporter 2](https://github.com/EndfinityDev/csvExporter),
 which itself is a heavily reworked edition of the original [Exporter SDK](https://github.com/AutomationStaff/ExporterSDK).
 
 ---
