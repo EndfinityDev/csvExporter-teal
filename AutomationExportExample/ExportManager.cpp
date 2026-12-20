@@ -47,8 +47,6 @@ AuCarExpErrorCode AuExpManager::Init(const AuCarExpCarData* carData)
 	m_Locale = carData->GetStringData(ExporterStringData_Locale)->Value;
 	m_RequireSameCSVHeader = carData->GetBoolData(ExporterBoolData_RequireSameHeader)->Value;
 
-	//std::wstring mainDirectory = L"\\AutomationGame\\CSVExporter 2";
-
 	//get the user's documents directory:
 	if (SHGetFolderPathW(0, CSIDL_LOCAL_APPDATA, 0, SHGFP_TYPE_CURRENT, path) == S_OK)
 	{
@@ -68,7 +66,6 @@ AuCarExpErrorCode AuExpManager::Init(const AuCarExpCarData* carData)
 
 	FileUtils::SanitizeFileNameIllegalCharacters(&exportFileName, s_IllegalCharacters);
 
-	//m_ExportDirectory += m_CarData->GetStringData(0)->Value;
 	m_FileName = exportFileName;
 	m_ExportDirectory += exportFileName;
 
@@ -230,19 +227,13 @@ void AuExpManager::ConfigureCustomParamData()
 
 	if (boolParameterCount != m_ExportCustomParamsGroup.BoolParams.size())
 	{
-		Logger::GetLogger()->Log(L"[ExportManager] Encountered mismatch between received and stored export boolean parameter counts");
+				Logger::GetLogger()->Log(L"[ExportManager] Encountered mismatch between received and stored export boolean parameter counts");
 		return;
 	}
 
 	for (unsigned int i = 0; i < stringParameterCount; i++)
 	{
-		//std::wstring value = StringUtils::SanitizeLuaString(m_CarData->GetStringData(ExporterStringData_Count + i)->Value);
-		std::wstring newValue = m_CarData->GetStringData(ExporterStringData_Count + i)->Value;
-		//if (newValue.size() >= CSVE_CUSTOM_PREFS_STR_MAX_LENGTH)
-		//{
-		//	continue;
-		//}
-		m_ExportCustomParamsGroup.StringParams[i].Value = newValue;
+		m_ExportCustomParamsGroup.StringParams[i].Value = m_CarData->GetStringData(ExporterStringData_Count + i)->Value;
 	}
 
 	for (unsigned int i = 0; i < boolParameterCount; i++)
@@ -290,8 +281,7 @@ void AuExpManager::BuildParamsLuaFile()
 			}
 		}
 
-		paramsLuaStream << StringConverter::to_utf8string(m_ExportCustomParamsGroup.StringParams[i].LuaName) << " = \"" << escaped_lua_string << "\"";
-		//paramsLuaStream << StringConverter::to_utf8string(m_ExportCustomParamsGroup.StringParams[i].LuaName) << " = \"" << StringConverter::to_utf8string(value) << "\"";
+								paramsLuaStream << StringConverter::to_utf8string(m_ExportCustomParamsGroup.StringParams[i].LuaName) << " = \"" << escaped_lua_string << "\"";
 	}
 	paramsLuaStream << "\n\t},";
 
@@ -698,12 +688,11 @@ void AuExpManager::EndExport()
 
 void AuExpManager::ExportInternal()
 {
-	m_LuaFiles.clear();
+			m_LuaFiles.clear();
 
 	BuildSingleCSV();
 
 	ExportPrefs::TryWriteToFile(m_CarData, m_Locale);
-	//ExportCustomBoolParamPrefs::TryWriteToFile(ExportCustomBoolParamPrefs::FromExportParams(m_ExportCustomParamsGroup.BoolParams), APPDATA_EXPORTER_PREFS_DIR);
 	ExportCustomParamsManager::TrySaveParamsGroup(m_ExportCustomParamsGroup, APPDATA_EXPORTER_PREFS_DIR);
 }
 

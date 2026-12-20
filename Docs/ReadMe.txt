@@ -1,6 +1,6 @@
 The .dll files are installed into:
 "[YOUR STEAM LOCATION]\Steam\steamapps\common\Automation\UE427\AutomationGame\Content\ExportPlugins".
-If you wish to uninstall the exporter - delete the csvExporter .dll files from this folder.
+If you wish to uninstall the exporter - delete the csvExporter_teal .dll files from this folder.
 
 Exported files are saved to:
 "C:\Users\[USER]\AppData\Local\AutomationGame\CSVExporter Teal\Exports".
@@ -9,7 +9,7 @@ Example user files (AutomationGame folder in manual installation archive) are ex
 "C:\Users\[USER]\AppData\Local\AutomationGame\CSVExporter Teal\UserFiles".
 See these files to learn how to customize CSVExporter.
 
-To run the exporter, open the car export screen in Automation and select CSVExporter in the dropdown in the top right corner of the screen.
+To run the exporter, open the car export screen in Automation and select CSVExporter Teal in the dropdown in the top right corner of the screen.
 Adjust the export settings to your needs and press the export button. 
 You may press the "Open Folder" button at the end of the export process to quickly open the output location.
 

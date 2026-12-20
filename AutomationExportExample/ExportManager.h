@@ -72,10 +72,10 @@ public:
 	const wchar_t* GetCarName() const { return m_CarData->GetCarName(); }
 
 	inline unsigned int GetLuaFileCount() const { return m_LuaFiles.size(); }
-	inline unsigned int GetLuaFileLength(const unsigned int fileID) const { return static_cast<unsigned int>(m_LuaFiles[fileID].length()); }
-	inline std::string GetLuaFile(const unsigned int fileID) const { return m_LuaFiles[fileID]; }
+	inline unsigned int GetLuaFileLength(const unsigned int fileID) const { return static_cast<unsigned int>(m_LuaFiles[fileID].size()); }
+	inline const std::string& GetLuaFile(const unsigned int fileID) const { return m_LuaFiles[fileID]; }
 
-	inline std::wstring GetLocale() const { return m_Locale; }
+	inline const std::wstring& GetLocale() const { return m_Locale; }
 
 	static const std::wstring APPDATA_EXPORTER_DIR;
 	static const std::wstring APPDATA_EXPORTER_PREFS_DIR;
@@ -127,13 +127,11 @@ private:
 	std::vector<LuaDataHeader> m_LuaData;
 	std::unordered_map<std::wstring, std::wstring> m_Translations;
 
-	std::wstring m_FileName = L"";
+		std::wstring m_FileName = L"";
 	std::wstring m_Delimiter = L"";
 	bool m_RequireSameCSVHeader = false;
 
 	std::vector<std::string> m_LuaFiles;
-	//std::string m_LuaFile = "";
-	//size_t m_LuaFileLength = 0;
 
 	bool m_LuaDataAdded = false;
 

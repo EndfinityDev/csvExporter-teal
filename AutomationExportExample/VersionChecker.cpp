@@ -20,7 +20,7 @@ void VersionChecker::RunVersionCheck()
 
 void VersionChecker::RunVersionCheckThread()
 {
-	Logger::CreateLogger(L"CSVExporter-VersionCheck.log", true);
+	Logger::CreateLogger(L"CSVExporterTeal-VersionCheck.log", true);
 	Logger::GetLogger()->Log(L"RunVersionCheckThread");
 
 	httplib::Params requestParams = { CSVE_VERSIONCHECK_TARGET_URL_PARAMS };
@@ -62,9 +62,9 @@ void VersionChecker::RunVersionCheckThread()
 #ifdef CSVE_VERSIONCHECK_UPDATE_URL
 			const std::wstring updateURL = CSVE_VERSIONCHECK_UPDATE_URL;
 			ss << "\nWould you like to open the download page now?";
-			MessageBoxManager::ShowOpenDialog(ss.str(), L"CSVExporter 2 Update available", updateURL);
+						MessageBoxManager::ShowOpenDialog(ss.str(), L"CSVExporter Teal Update available", updateURL);
 #else
-			MessageBoxManager::ShowMessageBox(ss.str(), L"CSVExporter 2 Update available");
+			MessageBoxManager::ShowMessageBox(ss.str(), L"CSVExporter Teal Update available");
 #endif
 
 		}

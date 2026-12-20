@@ -142,7 +142,7 @@ void CSVManager::Save(std::vector<LuaDataHeader>& luaDataHeaders) const
 	}
 	else if (att == FILE_ATTRIBUTE_DIRECTORY)
 	{
-		// error out
+		Logger::GetLogger()->Log(L"[CSVManager] Export path is a directory, cannot write CSV: " + m_FilePath);
 	}
 	else
 	{

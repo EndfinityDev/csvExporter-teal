@@ -4,7 +4,7 @@ An exporter plugin for [Automation: The Car Company Tycoon Game](https://automat
 that exports car data to CSV files for use in spreadsheets, analysis tools, and other
 external workflows.
 
-This is a vibecoded version of [CSVExporter Teal](https://github.com/EndfinityDev/csvExporter),
+This is a vibecoded version of [CSVExporter 2](https://github.com/endlessmodding/csvExporter),
 which itself is a heavily reworked edition of the original [Exporter SDK](https://github.com/AutomationStaff/ExporterSDK).
 
 ---
@@ -34,7 +34,7 @@ which itself is a heavily reworked edition of the original [Exporter SDK](https:
 ## Installation
 
 The `.dll` files are installed into:
-`[YOUR STEAM LOCATION]\Steam\steamapps\common\Automation\UE427\AutomationGame\Content\ExportPlugins`. **To uninstall**, simply delete the `csvExporter` `.dll` files from that folder.
+`[YOUR STEAM LOCATION]\Steam\steamapps\common\Automation\UE427\AutomationGame\Content\ExportPlugins`. **To uninstall**, simply delete the `csvExporter_teal` `.dll` files from that folder.
 
 Exported files are saved to:
 `C:\Users\[USER]\AppData\Local\AutomationGame\CSVExporter Teal\Exports`.
@@ -66,9 +66,8 @@ user files to learn how to set them up.
 
 ## Links
 
-- [Download page (Releases)](https://github.com/EndfinityDev/csvExporter/releases)
-- [Source code](https://github.com/EndfinityDev/csvExporter/)
-- [Forum thread](https://discourse.automationgame.com/t/csvexporter-export-your-cars-to-csv-files/42682)
+- [Download page (Releases)](https://github.com/EndfinityDev/csvExporter-teal/releases)
+- [Source code](https://github.com/EndfinityDev/csvExporter-teal/)
 
 ---
 
@@ -98,8 +97,8 @@ The projects do not link against anything outside the repository.
 
 ### Clone the repository
 ```
-git clone https://github.com/EndfinityDev/csvExporter.git
-cd csvExporter
+git clone https://github.com/EndfinityDev/csvExporter-teal.git
+cd csvExporter-teal
 ```
 
 ### Open the solution
@@ -165,3 +164,5 @@ by Camshaft Software PTY LTD, licensed under [CC BY-SA 4.0](https://creativecomm
 The majority of this codebase has been rewritten or replaced.
 
 See [LICENSE](./LICENSE.txt) for the full license text.
+
+

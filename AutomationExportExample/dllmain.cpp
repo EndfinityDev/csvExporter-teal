@@ -14,7 +14,7 @@
 #endif
 
 #if defined(_M_X64) || defined(_M_AMD64)
-	#define ARCHITECHTURE_x64
+	#define ARCHITECTURE_x64
 #endif
 
 #include "BuildDate.h"
@@ -48,7 +48,7 @@ AuCarExpErrorCode AuCarExportDLL::GetExporterVersion(unsigned int* VersionNumber
 	//*VersionNumber = EXPVERSION;
 	*VersionNumber = BUILD_DATE_INT;
 
-#ifdef ARCHITECHTURE_x64
+#ifdef ARCHITECTURE_x64
 	VersionChecker::RunVersionCheck();
 #endif
 

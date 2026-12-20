@@ -5,6 +5,7 @@
 #include <array>
 #include <vector>
 #include <unordered_map>
+#include <unordered_set>
 #include <ShlObj.h>
 
 #include "DirectoryManager.h"
@@ -169,30 +170,25 @@ struct ExportCustomStringParamPrefs
                 if (!DirectoryManager::TryCreateDirectoryRecursive(prefsDir))
                 {
                     Logger::GetLogger()->Log(L"[ExportCustomParams] Failed to create export prefs directory");
-                    return false;
+                                        return false;
                 }
             }
             else
             {
-                
                 ExportCustomStringParamPrefs oldParams = LoadFromFile(directory);
-                for (auto& oldItems : oldParams.ParamTable)
+                std::unordered_set<std::wstring> existingKeys;
+                existingKeys.reserve(exportParamsPrefs.ParamTable.size());
+                for (const auto& newItem : exportParamsPrefs.ParamTable)
                 {
-                    bool exists = false;
-                    for (auto& newItems : exportParamsPrefs.ParamTable)
-                    {
-                        if (oldItems.first == newItems.first)
-                        {
-                            exists = true;
-                            break;
-                        }
-                    }
-                    if (!exists)
+                    existingKeys.insert(newItem.first);
+                }
+                for (const auto& oldItems : oldParams.ParamTable)
+                {
+                    if (existingKeys.find(oldItems.first) == existingKeys.end())
                     {
                         exportParamsPrefs.ParamTable.push_back(oldItems);
                     }
                 }
-                
             }
 
             std::wstring prefsFile = prefsDir + L"CSVExporterTeal_CustomStrings.prefs";
@@ -376,24 +372,21 @@ struct ExportCustomBoolParamPrefs
                 if (!DirectoryManager::TryCreateDirectoryRecursive(prefsDir))
                 {
                     Logger::GetLogger()->Log(L"[ExportCustomParams] Failed to create export prefs directory");
-                    return false;
+                                        return false;
                 }
             }
             else
             {
                 ExportCustomBoolParamPrefs oldParams = LoadFromFile(directory);
-                for (auto& oldItems : oldParams.ParamTable)
+                std::unordered_set<std::wstring> existingKeys;
+                existingKeys.reserve(exportParamsPrefs.ParamTable.size());
+                for (const auto& newItem : exportParamsPrefs.ParamTable)
                 {
-                    bool exists = false;
-                    for (auto& newItems : exportParamsPrefs.ParamTable)
-                    {
-                        if (oldItems.first == newItems.first)
-                        {
-                            exists = true;
-                            break;
-                        }
-                    }
-                    if (!exists)
+                    existingKeys.insert(newItem.first);
+                }
+                for (const auto& oldItems : oldParams.ParamTable)
+                {
+                    if (existingKeys.find(oldItems.first) == existingKeys.end())
                     {
                         exportParamsPrefs.ParamTable.push_back(oldItems);
                     }
