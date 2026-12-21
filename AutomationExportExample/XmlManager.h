@@ -11,7 +11,7 @@
 class XmlManager
 {
 public:
-	XmlManager(std::wstring filepath, bool prettyPrint);
+	XmlManager(std::wstring filepath, bool prettyPrint, bool requireSameHeader);
 	~XmlManager() {}
 
 	void Save(const std::vector<LuaDataHeader>& luaDataHeaders) const;
@@ -19,7 +19,11 @@ public:
 private:
 	std::wstring m_FilePath;
 	bool m_PrettyPrint;
+	bool m_RequireSameHeader;
 	AuExpManager* m_ExportManager;
 
 	std::wstring EscapeXml(const std::wstring& value) const;
+	void WriteCarElement(std::wofstream& file, const std::vector<LuaDataHeader>& luaDataHeaders) const;
+	std::wstring BuildHeaderKeyString(const std::vector<LuaDataHeader>& luaDataHeaders) const;
+	bool CheckSameHeader(const std::wstring& headerKeyString) const;
 };

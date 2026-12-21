@@ -8,10 +8,12 @@
 #include <fstream>
 #include <sstream>
 #include <ctime>
+#include "MessageBoxManager.h"
 
-JsonManager::JsonManager(std::wstring filepath, bool prettyPrint) :
+JsonManager::JsonManager(std::wstring filepath, bool prettyPrint, bool requireSameHeader) :
 	m_FilePath(filepath),
 	m_PrettyPrint(prettyPrint),
+	m_RequireSameHeader(requireSameHeader),
 	m_ExportManager(AuExpManager::GetInstance())
 {
 }
@@ -124,36 +126,158 @@ json JsonManager::SerializeHeader(const LuaDataHeader& data) const
 	return j;
 }
 
+std::wstring JsonManager::BuildHeaderKeyString(const std::vector<LuaDataHeader>& luaDataHeaders) const
+{
+	// Build a key string from the sequence of HeaderName fields, used for header comparison
+	std::wstring result;
+	for (size_t i = 0; i < luaDataHeaders.size(); i++)
+	{
+		if (i > 0)
+			result += L",";
+		result += luaDataHeaders[i].HeaderName;
+	}
+	return result;
+}
+
+bool JsonManager::CheckSameHeader(const std::wstring& headerKeyString) const
+{
+	// Read existing file and check if the data keys match
+	std::ifstream readFileStream(m_FilePath.c_str(), std::ios::in | std::ios::binary);
+	if (!readFileStream.is_open())
+		return false;
+
+	try
+	{
+		json existingArray;
+		readFileStream >> existingArray;
+		readFileStream.close();
+
+		if (!existingArray.is_array() || existingArray.empty())
+			return false;
+
+		// Get the first car entry and its data array
+		const json& firstCar = existingArray[0];
+		if (!firstCar.contains("data") || !firstCar["data"].is_array() || firstCar["data"].empty())
+			return false;
+
+		const json& firstDataArray = firstCar["data"];
+
+		// Extract lua_name from each data entry and compare
+		std::wstring existingKeys;
+		for (size_t i = 0; i < firstDataArray.size(); i++)
+		{
+			if (!firstDataArray[i].contains("lua_name"))
+				return false;
+			if (i > 0)
+				existingKeys += L",";
+			existingKeys += StringConverter::to_wstring(firstDataArray[i]["lua_name"].get<std::string>());
+		}
+
+		return existingKeys == headerKeyString;
+	}
+	catch (const json::parse_error&)
+	{
+		readFileStream.close();
+		return false;
+	}
+}
+
 void JsonManager::Save(const std::vector<LuaDataHeader>& luaDataHeaders) const
 {
-	json output;
-	output["car_name"] = StringConverter::to_utf8string(m_ExportManager->GetCarName());
-	output["exporter_version"] = BUILD_DATE_INT;
-	output["export_format"] = "json";
+	DWORD att = GetFileAttributes(m_FilePath.c_str());
 
-	json dataArray = json::array();
-	for (const auto& header : luaDataHeaders)
+	if (att != INVALID_FILE_ATTRIBUTES && att != FILE_ATTRIBUTE_DIRECTORY)
 	{
-		dataArray.push_back(SerializeHeader(header));
+		// File already exists — check headers if required
+		if (m_RequireSameHeader)
+		{
+			std::wstring headerKeyString = BuildHeaderKeyString(luaDataHeaders);
+			if (!CheckSameHeader(headerKeyString))
+			{
+				MessageBoxManager::ShowMessageBox(
+					L"The exported JSON header does not match the existing file header",
+					L"Failed to write JSON");
+				return;
+			}
+		}
+
+		// Append as a new car entry to the existing array
+		try
+		{
+			std::ifstream readFile(m_FilePath.c_str(), std::ios::in | std::ios::binary);
+			json existingArray;
+			readFile >> existingArray;
+			readFile.close();
+
+			if (!existingArray.is_array())
+			{
+				Logger::GetLogger()->Log(L"[JsonManager] Existing file is not a JSON array, cannot append");
+				return;
+			}
+
+			json carEntry;
+			carEntry["car_name"] = StringConverter::to_utf8string(m_ExportManager->GetCarName());
+			carEntry["exporter_version"] = BUILD_DATE_INT;
+			carEntry["export_format"] = "json";
+
+			json dataArray = json::array();
+			for (const auto& header : luaDataHeaders)
+			{
+				dataArray.push_back(SerializeHeader(header));
+			}
+			carEntry["data"] = dataArray;
+
+			existingArray.push_back(carEntry);
+
+			std::ofstream file(m_FilePath.c_str(), std::ios::out | std::ios::trunc | std::ios::binary);
+			if (file.is_open())
+			{
+				file << existingArray.dump(m_PrettyPrint ? 2 : 0);
+				file.close();
+			}
+			else
+			{
+				Logger::GetLogger()->Log(L"[JsonManager] Failed to open JSON file for writing: " + m_FilePath);
+			}
+		}
+		catch (const json::parse_error&)
+		{
+			Logger::GetLogger()->Log(L"[JsonManager] Failed to parse existing JSON file for appending: " + m_FilePath);
+		}
 	}
-	output["data"] = dataArray;
-
-	std::ofstream file(m_FilePath.c_str(), std::ios::out | std::ios::binary);
-	if (file.is_open())
+	else if (att == FILE_ATTRIBUTE_DIRECTORY)
 	{
-		if (m_PrettyPrint)
-		{
-			file << output.dump(2);
-		}
-		else
-		{
-			file << output.dump(0);
-		}
-		file.close();
+		Logger::GetLogger()->Log(L"[JsonManager] Export path is a directory, cannot write JSON: " + m_FilePath);
 	}
 	else
 	{
-		Logger::GetLogger()->Log(L"[JsonManager] Failed to open JSON file for writing: " + m_FilePath);
+		// New file — create a JSON array with one car entry
+		json outputArray = json::array();
+
+		json carEntry;
+		carEntry["car_name"] = StringConverter::to_utf8string(m_ExportManager->GetCarName());
+		carEntry["exporter_version"] = BUILD_DATE_INT;
+		carEntry["export_format"] = "json";
+
+		json dataArray = json::array();
+		for (const auto& header : luaDataHeaders)
+		{
+			dataArray.push_back(SerializeHeader(header));
+		}
+		carEntry["data"] = dataArray;
+
+		outputArray.push_back(carEntry);
+
+		std::ofstream file(m_FilePath.c_str(), std::ios::out | std::ios::binary);
+		if (file.is_open())
+		{
+			file << outputArray.dump(m_PrettyPrint ? 2 : 0);
+			file.close();
+		}
+		else
+		{
+			Logger::GetLogger()->Log(L"[JsonManager] Failed to open JSON file for writing: " + m_FilePath);
+		}
 	}
 }
 

@@ -832,12 +832,12 @@ void AuExpManager::BuildSingleFile()
 {
 	if (m_OutputFormat == L"json")
 	{
-		JsonManager jsonManager(m_ExportDirectory + L"\\" + m_FileName + L".json", true);
+		JsonManager jsonManager(m_ExportDirectory + L"\\" + m_FileName + L".json", true, m_RequireSameCSVHeader);
 		jsonManager.Save(m_LuaData);
 	}
 	else if (m_OutputFormat == L"xml")
 	{
-		XmlManager xmlManager(m_ExportDirectory + L"\\" + m_FileName + L".xml", true);
+		XmlManager xmlManager(m_ExportDirectory + L"\\" + m_FileName + L".xml", true, m_RequireSameCSVHeader);
 		xmlManager.Save(m_LuaData);
 	}
 	else

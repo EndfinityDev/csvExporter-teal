@@ -151,9 +151,12 @@ private:
 	void AddWarning(const std::wstring& msg);
 	void ReportErrors();
 
-	// Output format (CSV, JSON, XML)
+		// Output format (CSV, JSON, XML)
 	std::wstring m_OutputFormat = L"csv";
 
 	// Auto-open folder after export
 	bool m_AutoOpenFolder = false;
+
+public:
+	bool GetRequireSameHeader() const { return m_RequireSameCSVHeader; }
 };

@@ -7,10 +7,12 @@
 
 #include <fstream>
 #include <sstream>
+#include "MessageBoxManager.h"
 
-XmlManager::XmlManager(std::wstring filepath, bool prettyPrint) :
+XmlManager::XmlManager(std::wstring filepath, bool prettyPrint, bool requireSameHeader) :
 	m_FilePath(filepath),
 	m_PrettyPrint(prettyPrint),
+	m_RequireSameHeader(requireSameHeader),
 	m_ExportManager(AuExpManager::GetInstance())
 {
 }
@@ -34,26 +36,84 @@ std::wstring XmlManager::EscapeXml(const std::wstring& value) const
 	return result;
 }
 
-void XmlManager::Save(const std::vector<LuaDataHeader>& luaDataHeaders) const
+std::wstring XmlManager::BuildHeaderKeyString(const std::vector<LuaDataHeader>& luaDataHeaders) const
 {
-	std::wofstream file(m_FilePath.c_str(), std::ios::out | std::ios::binary);
-	if (!file.is_open())
+	// Build a key string from the sequence of HeaderName fields, used for header comparison
+	std::wstring result;
+	for (size_t i = 0; i < luaDataHeaders.size(); i++)
 	{
-		Logger::GetLogger()->Log(L"[XmlManager] Failed to open XML file for writing: " + m_FilePath);
-		return;
+		if (i > 0)
+			result += L",";
+		result += luaDataHeaders[i].HeaderName;
+	}
+	return result;
+}
+
+bool XmlManager::CheckSameHeader(const std::wstring& headerKeyString) const
+{
+	// Read existing file and extract the first <data key="..."> attributes to compare
+	std::wifstream readFileStream(m_FilePath.c_str(), std::ios::in | std::ios::binary);
+	if (!readFileStream.is_open())
+		return false;
+
+	// Parse keys from the first <car> block only
+	bool inFirstCar = false;
+	bool carClosed = false;
+	std::wstring existingKeys;
+	std::wstring line;
+	int dataCount = 0;
+
+	while (!carClosed && std::getline(readFileStream, line))
+	{
+		// Strip BOM if present
+		const wchar_t UTF8Bom = L'\xFEFF';
+		if (!line.empty() && line[0] == UTF8Bom)
+			line.erase(0, 1);
+
+		if (line.find(L"<car ") != std::wstring::npos || line.find(L"<car>") != std::wstring::npos)
+		{
+			inFirstCar = true;
+			continue;
+		}
+
+		if (inFirstCar && line.find(L"</car>") != std::wstring::npos)
+		{
+			carClosed = true;
+			break;
+		}
+
+		if (inFirstCar)
+		{
+			// Extract key attribute from <data key="..." ...>
+			size_t keyPos = line.find(L"key=\"");
+			if (keyPos != std::wstring::npos)
+			{
+				size_t start = keyPos + 5;
+				size_t end = line.find(L'\"', start);
+				if (end != std::wstring::npos)
+				{
+					if (dataCount > 0)
+						existingKeys += L",";
+					existingKeys += line.substr(start, end - start);
+					dataCount++;
+				}
+			}
+		}
 	}
 
-	// Write XML declaration
-	file << L"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+	readFileStream.close();
+	return existingKeys == headerKeyString;
+}
 
-	// Write root element
+void XmlManager::WriteCarElement(std::wofstream& file, const std::vector<LuaDataHeader>& luaDataHeaders) const
+{
+	// Write a single <car> element
 	file << L"<car";
 	file << L" name=\"" << EscapeXml(m_ExportManager->GetCarName()) << L"\"";
 	file << L" exporter_version=\"" << BUILD_DATE_INT << L"\"";
 	file << L" export_format=\"xml\">";
 	if (m_PrettyPrint) file << L"\n";
 
-	// Write each data entry
 	for (const auto& header : luaDataHeaders)
 	{
 		file << L"  <data key=\"" << EscapeXml(header.HeaderName) << L"\" type=\"";
@@ -152,9 +212,83 @@ void XmlManager::Save(const std::vector<LuaDataHeader>& luaDataHeaders) const
 		if (m_PrettyPrint) file << L"\n";
 	}
 
-	// Close root element
-	file << L"</car>\n";
+	file << L"</car>";
+	if (m_PrettyPrint) file << L"\n";
+}
 
-	file.close();
+void XmlManager::Save(const std::vector<LuaDataHeader>& luaDataHeaders) const
+{
+	DWORD att = GetFileAttributes(m_FilePath.c_str());
+
+	if (att != INVALID_FILE_ATTRIBUTES && att != FILE_ATTRIBUTE_DIRECTORY)
+	{
+		// File already exists — check headers if required
+		if (m_RequireSameHeader)
+		{
+			std::wstring headerKeyString = BuildHeaderKeyString(luaDataHeaders);
+			if (!CheckSameHeader(headerKeyString))
+			{
+				MessageBoxManager::ShowMessageBox(
+					L"The exported XML header does not match the existing file header",
+					L"Failed to write XML");
+				return;
+			}
+		}
+
+		// Append: read existing content, insert new <car> before closing </cars>
+		std::wostringstream existingContent;
+		existingContent << std::wifstream(m_FilePath.c_str()).rdbuf();
+		std::wstring content = existingContent.str();
+
+		// Find the last </cars> and insert our <car> element before it
+		size_t closePos = content.rfind(L"</cars>");
+		if (closePos == std::wstring::npos)
+		{
+			Logger::GetLogger()->Log(L"[XmlManager] Existing XML file has no </cars> closing tag, cannot append: " + m_FilePath);
+			return;
+		}
+
+		std::wofstream file(m_FilePath.c_str(), std::ios::out | std::ios::trunc | std::ios::binary);
+		if (!file.is_open())
+		{
+			Logger::GetLogger()->Log(L"[XmlManager] Failed to open XML file for writing: " + m_FilePath);
+			return;
+		}
+
+		// Write everything up to </cars>
+		file << content.substr(0, closePos);
+		// Write the new car element
+		WriteCarElement(file, luaDataHeaders);
+		// Write the closing tag
+		file << L"</cars>\n";
+
+		file.close();
+	}
+	else if (att == FILE_ATTRIBUTE_DIRECTORY)
+	{
+		Logger::GetLogger()->Log(L"[XmlManager] Export path is a directory, cannot write XML: " + m_FilePath);
+	}
+	else
+	{
+		// New file — create with <cars> root wrapper
+		std::wofstream file(m_FilePath.c_str(), std::ios::out | std::ios::binary);
+		if (!file.is_open())
+		{
+			Logger::GetLogger()->Log(L"[XmlManager] Failed to open XML file for writing: " + m_FilePath);
+			return;
+		}
+
+		// Write XML declaration
+		file << L"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+		file << L"<cars>\n";
+
+		// Write the car element
+		WriteCarElement(file, luaDataHeaders);
+
+		// Close root element
+		file << L"</cars>\n";
+
+		file.close();
+	}
 }
 

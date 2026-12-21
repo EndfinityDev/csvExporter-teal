@@ -22,8 +22,8 @@ PreviewSettings PreviewSettings::LoadFromFile()
 	TCHAR path[MAX_PATH];
 	if (SHGetFolderPathW(0, CSIDL_LOCAL_APPDATA, 0, SHGFP_TYPE_CURRENT, path) == S_OK)
 	{
-		std::wstring prefsDir = path + AuExpManager::APPDATA_EXPORTER_DIR + L"\\";
-		std::wstring settingsFile = prefsDir + L".PreviewSettings.json";
+		std::wstring prefsDir = path + AuExpManager::APPDATA_EXPORTER_DIR;
+		std::wstring settingsFile = prefsDir + L"\\.PreviewSettings.json";
 
 		json jsonData;
 		if (JSONFileManager::TryParseJSONFile(settingsFile.substr(settingsFile.find_last_of(L'\\') + 1),
@@ -39,6 +39,12 @@ PreviewSettings PreviewSettings::LoadFromFile()
 				settings.CameraDistanceMultiplier = jsonData["CameraDistanceMultiplier"].get<float>();
 			if (jsonData.contains("CameraHeightMultiplier") && jsonData["CameraHeightMultiplier"].is_number_float())
 				settings.CameraHeightMultiplier = jsonData["CameraHeightMultiplier"].get<float>();
+		}
+		else
+		{
+			// File doesn't exist or failed to parse — write defaults so users can discover and edit it
+			Logger::GetLogger()->Log(L"[PreviewSettings] Settings file not found or invalid, creating default: " + settingsFile);
+			TryWriteToFile(settings);
 		}
 	}
 

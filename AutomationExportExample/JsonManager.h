@@ -14,7 +14,7 @@ using json = nlohmann::ordered_json;
 class JsonManager
 {
 public:
-	JsonManager(std::wstring filepath, bool prettyPrint);
+	JsonManager(std::wstring filepath, bool prettyPrint, bool requireSameHeader);
 	~JsonManager() {}
 
 	void Save(const std::vector<LuaDataHeader>& luaDataHeaders) const;
@@ -22,7 +22,10 @@ public:
 private:
 	std::wstring m_FilePath;
 	bool m_PrettyPrint;
+	bool m_RequireSameHeader;
 	AuExpManager* m_ExportManager;
 
 	json SerializeHeader(const LuaDataHeader& data) const;
+	std::wstring BuildHeaderKeyString(const std::vector<LuaDataHeader>& luaDataHeaders) const;
+	bool CheckSameHeader(const std::wstring& headerKeyString) const;
 };
