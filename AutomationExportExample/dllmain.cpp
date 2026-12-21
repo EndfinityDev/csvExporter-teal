@@ -176,7 +176,7 @@ AuCarExpErrorCode AuCarExportDLL::GetRequiredBoolData(AuCarExpArray<AuCarExpUIBo
 	ExportPrefs prefs = ExportPrefs::LoadFromFile();
 
 	wcscpy_s(boolData[ExporterBoolData_RequireSameHeader].Label, UiTranslations::Get(L"require_same_header", L"Require Same Header").c_str());
-	wcscpy_s(boolData[ExporterBoolData_RequireSameHeader].ToolTip, UiTranslations::Get(L"require_same_header_tooltip", L"If checked, when writing to an existing file with a mismatched header the exporter will throw an error. Otherwise it will write rows even if they don't match the header").c_str());
+	wcscpy_s(boolData[ExporterBoolData_RequireSameHeader].ToolTip, UiTranslations::Get(L"require_same_header_tooltip", L"If checked, when writing to an existing file with a mismatched header the exporter will show an error and skip writing. Otherwise it will append the data even if the headers don't match").c_str());
 	boolData[ExporterBoolData_RequireSameHeader].Value = prefs.RequireSameHeader;
 
 	wcscpy_s(boolData[ExporterBoolData_AutoOpenFolder].Label, UiTranslations::Get(L"auto_open_folder", L"Auto-Open Export Folder").c_str());

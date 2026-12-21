@@ -26,11 +26,40 @@ Exporter parameters:
 - Auto-Open Export Folder: If checked, automatically opens Windows Explorer at the export folder after a successful export;
 Additional export parameters can be added with custom user files. These custom parameters can also fetch their values from the internet if configured to do so. See example user files to learn how to set them up.
 
+Translation file format:
+Translation files map internal Automation enum names to human-readable strings. The file is a flat JSON object where each key is an internal name and each value is its display text. Example:
+{"Aspiration_Turbo_Name": "Turbocharged", "Chassis_Monocoque_Name": "Monocoque"}
+Keys that are not found in any loaded translation file are passed through as-is. Multiple translation files can be specified (comma-separated) and are merged. A custom translation file can override specific entries from the default file by listing it first with "*": *, my_overrides
+
+Custom export parameters:
+Custom parameters add extra input fields to the export UI. They are defined as JSON files (.json or .jsonc) in the .ExportParams folder inside the user data directory:
+"C:\Users\[USER]\AppData\Local\AutomationGame\CSVExporter Teal\UserFiles\.ExportParams\"
+Each file must contain either a JSON array of parameter definitions or a JSON object whose values are arrays of parameter definitions. Supported fields per entry:
+- type (required): "string" (or "str") for text inputs, "bool" (or "boolean") for checkboxes;
+- luaName (required): The variable name exposed to Lua scripts under ExportParameters.StringParameters or ExportParameters.BoolParameters. Must be a valid Lua identifier;
+- label (optional): Display label shown in the export UI. Defaults to luaName if omitted;
+- tooltip (optional): Tooltip text shown on hover;
+- defaultValue (optional): Initial value. For strings, a text value. For booleans, true or false;
+- save (optional): If true, the user's input is saved after export and restored when the export screen is reopened. Defaults to false;
+- web (optional): Web request configuration (x64 builds only). See example files for details.
+Values are available in Lua as ExportParameters.StringParameters.luaName and ExportParameters.BoolParameters.luaName.
+
+Preview image settings:
+The exporter can generate a preview screenshot of each car during export. The camera position, field of view, and image resolution are configurable via a JSON settings file that is automatically created on first use at:
+"C:\Users\[USER]\AppData\Local\AutomationGame\CSVExporter Teal\.PreviewSettings.json"
+Available settings (edit between exports; changes take effect immediately):
+- Width (default 500): Preview image width in pixels;
+- Height (default 281): Preview image height in pixels;
+- FOV (default 17.0): Camera field of view in degrees;
+- CameraDistanceMultiplier (default 3.5): Distance from the car, multiplied by car length;
+- CameraHeightMultiplier (default 0.5): Camera height above the car, multiplied by car length;
+If the file is deleted or becomes invalid, defaults are restored automatically.
+
 Dataset file format:
 The dataset JSON file defines which data columns appear in the export. Each entry maps a Lua data key to a display header and data type. Supported fields per entry:
 - Translation (required): The visible column header text;
 - DataType (required): One of: float, string, integer, boolean, datetime, exporter_version, car_name;
 - Precision (optional): Decimal places for float values. -1 or omitted = default 6 decimals. 0 = integer display;
 - DoNotTranslate (optional): If true, the Translation string is used as-is without lookup;
-- unit (optional): Metric unit label appended to the header;
-- unit_imperial (optional): Imperial unit label appended to the header.
+- unit (optional): Informational metric unit label, not used by the exporter;
+- unit_imperial (optional): Informational imperial unit label, not used by the exporter.

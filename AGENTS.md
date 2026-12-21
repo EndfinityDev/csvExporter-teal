@@ -183,9 +183,29 @@ Log levels use `LoggerLevel` enum (`Debug`, `Info`, `Warning`, `Error`) — note
 ### Output Formats
 
 The exporter supports three output formats selected via the `OutputFormat` string parameter:
-- **CSV** — RFC 4180 compliant quoting for values containing commas, quotes, or newlines
-- **JSON** — Pretty-printed with 2-space indentation via `JsonManager`
-- **XML** — Proper XML declaration with `<car>` root element via `XmlManager`
+- **CSV** — RFC 4180 compliant quoting for values containing commas, quotes, or newlines. Each export overwrites the file (or appends rows if "Require Same Header" is enabled).
+- **JSON** — Pretty-printed with 2-space indentation via `JsonManager`. Files are JSON **arrays** of car entries. When exporting to an existing file, new cars are appended as additional array elements rather than overwriting. Each car entry has `car_name`, `exporter_version`, `export_format`, and a `data` array of `{header, lua_name, value, type}` objects.
+- **XML** — Proper XML declaration with `<cars>` root element via `XmlManager`. New files get a full `<?xml ...?><cars>...</cars>` wrapper. Existing files have new `<car>` elements inserted before the closing `</cars>` tag. Each `<car>` element has `name`, `exporter_version`, and `export_format` attributes, with child `<data key="..." type="...">` elements.
+
+### Multi-Car Append & Header Validation
+
+All three output formats support appending multiple cars to the same file. The `m_RequireSameCSVHeader` boolean (set from the game's "Require Same Header" checkbox) controls whether header validation is performed when writing to an existing file:
+
+- **CSV**: Already had this behavior — validates that column headers match before appending rows.
+- **JSON**: `JsonManager::CheckSameHeader()` reads the existing JSON array, extracts `lua_name` fields from `existingArray[0]["data"]`, and compares against the current export's headers. Shows a `MessageBoxManager` error dialog on mismatch.
+- **XML**: `XmlManager::CheckSameHeader()` parses `key="..."` attributes from the first `<car>` block's `<data>` elements using line-by-line parsing, and compares against the current export's headers. Shows a `MessageBoxManager` error dialog on mismatch.
+
+Both `JsonManager` and `XmlManager` receive the `requireSameHeader` flag via their constructors:
+```cpp
+JsonManager(std::wstring filepath, bool prettyPrint, bool requireSameHeader);
+XmlManager(std::wstring filepath, bool prettyPrint, bool requireSameHeader);
+```
+
+The wiring happens in `ExportManager::BuildSingleFile()`:
+```cpp
+JsonManager jsonManager(..., true, m_RequireSameCSVHeader);
+XmlManager xmlManager(..., true, m_RequireSameCSVHeader);
+```
 
 ### Export Manifest
 
@@ -197,7 +217,7 @@ The exporter supports three output formats selected via the `OutputFormat` strin
 - Width (default 500), Height (default 281), FOV (default 17.0)
 - CameraDistanceMultiplier (default 3.5), CameraHeightMultiplier (default 0.5)
 
-Settings are cached on first load but re-read each export for live updates.
+Settings are cached on first load but re-read each export for live updates. If the settings file doesn't exist or fails to parse, defaults are automatically written to disk so users can discover and edit the file.
 
 ### UI Localization
 
@@ -249,6 +269,10 @@ The csvExporter project uses precompiled headers (`stdafx.h`). Rules:
 
 In the `.vcxproj` files, the 32-bit platform is named `Win32` internally, but the solution maps it to `x86`. When passing `/p:Platform=` to MSBuild for the project directly, use `Win32` for 32-bit.
 
+### Pre-existing Indentation Issues in ExportManager.h
+
+`ExportManager.h` has some pre-existing indentation inconsistencies (extra tabs on certain member declarations like `m_FileName`, `m_Delimiter`, and the `m_OutputFormat` comment). These are cosmetic and don't affect compilation, but be aware when editing near those lines.
+
 ### Include/AuCarExportDLL.h Must Not Be Modified
 
 These headers are shared with the game's source code. Changing them will break compatibility.
@@ -281,6 +305,12 @@ There is no automated test suite. To test:
 2. Copy it to `[Steam]\steamapps\common\Automation\UE427\AutomationGame\Content\ExportPlugins\`
 3. Launch Automation and export a car
 4. Check `%LOCALAPPDATA%\AutomationGame\CSVExporter Teal\` for output and logs
+
+To test multi-car append behavior:
+1. Export a car to a specific filename with JSON or XML format
+2. Export a second car to the same filename
+3. Verify the output file contains both cars (JSON array should have 2 elements; XML should have 2 `<car>` blocks inside `<cars>`)
+4. Test header mismatch: change the Lua script between exports and verify the error dialog appears when "Require Same Header" is checked
 
 ### Creating a Release
 

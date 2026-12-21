@@ -94,8 +94,115 @@ Supported fields per entry:
 | `DataType` | Yes | One of: `float`, `string`, `integer`, `boolean`, `datetime`, `exporter_version`, `car_name`. |
 | `Precision` | No | Decimal places for float values. `-1` or omitted = default 6 decimals. `0` = integer display. |
 | `DoNotTranslate` | No | If `true`, the Translation string is used as-is without lookup. |
-| `unit` | No | Metric unit label appended to the header. |
-| `unit_imperial` | No | Imperial unit label appended to the header. |
+| `unit` | No | Informational metric unit label (not used by the exporter). |
+| `unit_imperial` | No | Informational imperial unit label (not used by the exporter). |
+
+### Translation File Format
+
+Translation files map internal Automation enum names to human-readable strings. The file is a
+flat JSON object where each key is an internal name and each value is its display text:
+
+```json
+{
+    "Aspiration_Turbo_Name": "Turbocharged",
+    "Chassis_Monocoque_Name": "Monocoque",
+    "DriveType_LongRWD_Name": "Longitudinal RWD"
+}
+```
+
+Keys that are not found in any loaded translation file are passed through as-is. Multiple
+translation files can be specified (comma-separated) and are merged — later files do not
+overwrite entries from earlier ones. A custom translation file can override specific entries
+from the default file by listing it first with `*`:
+
+```
+*, my_overrides
+```
+
+This loads the default translations first, then applies your overrides on top.
+
+### Custom Export Parameters
+
+Custom parameters add extra input fields to the export UI. They are defined as JSON files in the
+`.ExportParams` folder inside the user data directory:
+
+`C:\Users\[USER]\AppData\Local\AutomationGame\CSVExporter Teal\UserFiles\.ExportParams\`
+
+Both `.json` and `.jsonc` (JSON with comments) files are supported. Each file must contain either
+a JSON array of parameter definitions or a JSON object whose values are arrays of parameter
+definitions.
+
+Each parameter entry supports these fields:
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `type` | Yes | `"string"` (or `"str"`) for text inputs, `"bool"` (or `"boolean"`) for checkboxes. |
+| `luaName` | Yes | The variable name exposed to Lua scripts under `ExportParameters.StringParameters` or `ExportParameters.BoolParameters`. Must be a valid Lua identifier. |
+| `label` | No | Display label shown in the export UI. Defaults to `luaName` if omitted. |
+| `tooltip` | No | Tooltip text shown on hover. |
+| `defaultValue` | No | Initial value. For strings, a text value. For booleans, `true` or `false`. |
+| `save` | No | If `true`, the user's input is saved after export and restored when the export screen is reopened. Defaults to `false`. |
+| `web` | No | Web request configuration (x64 builds only). See below. |
+
+Example — simple string and boolean parameters:
+
+```json
+[
+  {
+    "type": "string",
+    "label": "Builder Name",
+    "tooltip": "Your name or studio name",
+    "luaName": "builder_name",
+    "defaultValue": "Anonymous",
+    "save": true
+  },
+  {
+    "type": "bool",
+    "label": "Convert To Imperial",
+    "tooltip": "Convert metric values to US imperial units",
+    "luaName": "ConvertToImperial",
+    "defaultValue": false,
+    "save": true
+  }
+]
+```
+
+The values are available in Lua as `ExportParameters.StringParameters.luaName` and
+`ExportParameters.BoolParameters.luaName`.
+
+#### Web-Fetched Parameter Values (x64 only)
+
+A parameter can optionally fetch its value from a web endpoint by adding a `web` block. This is
+useful for looking up external data during export. The `web` block supports:
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `type` | Yes | `"text"` for raw response body, `"json"` for parsed JSON. Boolean parameters cannot use `"text"`. |
+| `url.host` | Yes | Protocol and hostname (e.g. `"https://api.example.com"`). |
+| `url.path` | No | URL path. Defaults to `"/"`. |
+| `url.params` | No | Array of query parameters. Each element is either `["key", value]` or `{"name": "key", "value": value}`. |
+| `schema` | For `json` type | Describes how to extract the value from the JSON response. Can be an object (for dictionary responses) or an array (for array responses). Keys map to expected types: `"string"`, `"int"`, `"float"`, `"bool"`, `"num"`, or `"any"`. |
+| `allowedStatuses` | No | HTTP status codes considered successful. Defaults to `[200]`. |
+| `textOnFail` | No | If `true`, the raw response body is used as the value even when the status code is not in `allowedStatuses`. |
+
+### Preview Image Settings
+
+The exporter can generate a preview screenshot of each car during export. The camera position,
+field of view, and image resolution are configurable via a JSON settings file that is
+automatically created on first use at:
+
+`C:\Users\[USER]\AppData\Local\AutomationGame\CSVExporter Teal\.PreviewSettings.json`
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Width` | 500 | Preview image width in pixels |
+| `Height` | 281 | Preview image height in pixels |
+| `FOV` | 17.0 | Camera field of view in degrees |
+| `CameraDistanceMultiplier` | 3.5 | Distance from the car (multiplied by car length) |
+| `CameraHeightMultiplier` | 0.5 | Camera height above the car (multiplied by car length) |
+
+Edit this file between exports to adjust the preview — changes take effect immediately without
+restarting the game. If the file is deleted or becomes invalid, defaults are restored automatically.
 
 ---
 

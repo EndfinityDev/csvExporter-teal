@@ -16,7 +16,7 @@
     "output_format": "Output Format",
     "output_format_tooltip": "The output file format: csv, json, or xml",
     "require_same_header": "Require Same Header",
-    "require_same_header_tooltip": "If checked, when writing to an existing file with a mismatched header the exporter will throw an error. Otherwise it will write rows even if they don't match the header",
+    "require_same_header_tooltip": "If checked, when writing to an existing file with a mismatched header the exporter will show an error and skip writing. Otherwise it will append the data even if the headers don't match",
     "auto_open_folder": "Auto-Open Export Folder",
     "auto_open_folder_tooltip": "If checked, automatically opens the Windows Explorer at the export folder after a successful export"
   },
