@@ -1,6 +1,6 @@
 #include <windows.h>
+#include <windowsx.h>
 #include <commctrl.h>
-#include <iostream>
 #include <thread>
 #include <ShlObj.h>
 
@@ -14,33 +14,66 @@
 
 #include "MessageBoxManager.h"
 
-// Global Control Identifiers
-#define IDC_INSTALL_BUTTON 1001
-#define IDC_PROGRESS_BAR   1002
-#define IDC_CHECKBOX_USERFILES     1003
-#define IDC_CHECKBOX_USERFILES_OVERWRITE     1004
-#define IDC_STATUS_TEXT    1005
+// ── Color Palette ──────────────────────────────────────────────
+static const COLORREF CLR_BG          = RGB(245, 245, 245);   // Light grey page background
+static const COLORREF CLR_HEADER_BG   = RGB(30,  30,  30);    // Dark header band
+static const COLORREF CLR_ACCENT      = RGB(0,   120,  215);  // Windows-blue accent
+static const COLORREF CLR_TEXT_DARK   = RGB(24,  24,  24);    // Primary text
+static const COLORREF CLR_TEXT_LIGHT  = RGB(255, 255, 255);   // Header text
+static const COLORREF CLR_TEXT_MUTED  = RGB(100, 100, 100);   // Secondary text
+static const COLORREF CLR_BTN_BG      = RGB(0,   120,  215);  // Install button fill
+static const COLORREF CLR_BTN_HOVER   = RGB(0,   100,  185);  // Install button hover
+
+// ── Layout Constants ───────────────────────────────────────────
+static const int WIN_WIDTH       = 460;
+static const int CLIENT_HEIGHT   = 310;  // Desired client area height (non-client added at runtime)
+static const int MARGIN          = 24;
+static const int HEADER_HEIGHT   = 60;
+
+// ── Global Control Handles ─────────────────────────────────────
+#define IDC_INSTALL_BUTTON              1001
+#define IDC_PROGRESS_BAR                1002
+#define IDC_CHECKBOX_USERFILES          1003
+#define IDC_CHECKBOX_USERFILES_OVERWRITE 1004
+#define IDC_STATUS_TEXT                 1005
+#define IDC_TITLE_LABEL                 1006
+#define IDC_SUBTITLE_LABEL              1007
+#define IDC_SECTION_LABEL               1008
 
 HWND hStatusText;
 HWND hProgressBar;
 HWND hInstallBtn;
 HWND hCheckboxUserFiles;
 HWND hCheckboxUserFilesOverwrite;
+HWND hTitleLabel;
+HWND hSubtitleLabel;
+HWND hSectionLabel;
 
-// White brush to cleanly paint background underneath text and checkboxes
-HBRUSH hBackgroundBrush = CreateSolidBrush(RGB(255, 255, 255));
+// ── Brushes & Pens ─────────────────────────────────────────────
+HBRUSH hBgBrush         = NULL;
+HBRUSH hHeaderBrush     = NULL;
+bool   bInstallHovered  = false;
+bool   bInstallDisabled = false;
 
-// Dummy installation task to simulate file extraction
+// Forward declarations
+LRESULT CALLBACK WindowProc(HWND, UINT, WPARAM, LPARAM);
+void    PaintButton(HDC, HWND, bool hovered, bool disabled);
+void    SetInstallButtonState(bool hovered);
+
+// ── Installation Logic ─────────────────────────────────────────
 void RunInstallation(HWND hWnd) 
 {
     bool bOverwriteUserFiles = IsWindowEnabled(hCheckboxUserFilesOverwrite);
 
-    SetWindowText(hStatusText, L"Status: Finding game location...");
-    EnableWindow(hInstallBtn, FALSE); // Disable button during install    
+    SetWindowText(hStatusText, L"Finding game location\u2026");
+    EnableWindow(hInstallBtn, FALSE); // Disable button during install
+    bInstallDisabled = true;
+    InvalidateRect(hInstallBtn, NULL, TRUE);
     EnableWindow(hCheckboxUserFiles, FALSE);     // Disable checkboxes so settings can't change
     EnableWindow(hCheckboxUserFilesOverwrite, FALSE);
 
-    // Reset progress bar to zero
+                            // Reset progress bar to zero
+    SendMessage(hProgressBar, PBM_SETBARCOLOR, 0, CLR_ACCENT);
     SendMessage(hProgressBar, PBM_SETPOS, 0, 0);
 
     UpdateWindow(hWnd);
@@ -134,20 +167,20 @@ void RunInstallation(HWND hWnd)
     SendMessage(hProgressBar, PBM_SETPOS, 25, 0);
 
     // Install binaries
-    SetWindowText(hStatusText, L"Status: Unpacking binaries...");
+    SetWindowText(hStatusText, L"Unpacking binaries\u2026");
 
     std::wstring gameExportPluginsDir = gameFolder + L"\\UE427\\AutomationGame\\Content\\ExportPlugins";
     //MessageBoxW(hWnd, gameExportPluginsDir.c_str(), L"Directory", MB_OK);
 
     if (!InstallationManager::UnpackResource(IDR_ZIPFILE_BINARIES, gameExportPluginsDir, InstallationManager::UnpackArchive, true))
-    {
+        {
         MessageBox(hWnd, L"Failed to install exporter binaries", L"Installation Failed", MB_OK | MB_ICONERROR);
         SendMessage(hWnd, WM_CLOSE, 0, 0);
     }
     SendMessage(hProgressBar, PBM_SETPOS, 50, 0);
 
     // Install readme
-    SetWindowText(hStatusText, L"Status: Initializing application data...");
+    SetWindowText(hStatusText, L"Initializing application data\u2026");
     TCHAR path[MAX_PATH];
     if (!(SHGetFolderPathW(0, CSIDL_LOCAL_APPDATA, 0, SHGFP_TYPE_CURRENT, path) == S_OK))
     {
@@ -158,15 +191,15 @@ void RunInstallation(HWND hWnd)
     std::wstring appDataDir = std::wstring(path) + L"\\AutomationGame\\CSVExporter Teal";
     if (!InstallationManager::UnpackResource(IDR_README, appDataDir, InstallationManager::WriteFile, true, L"ReadMe.txt"))
     {
-        MessageBox(hWnd, L"Failed to initialize application data. Exporter binaries have been installed successfully", L"Installation Failed", MB_OK | MB_ICONERROR);
+                MessageBox(hWnd, L"Failed to initialize application data. Exporter binaries have been installed successfully", L"Installation Failed", MB_OK | MB_ICONERROR);
         SendMessage(hWnd, WM_CLOSE, 0, 0);
     }
     SendMessage(hProgressBar, PBM_SETPOS, 75, 0);
 
-    if (bWriteUserFiles) 
+    if (bWriteUserFiles)  
     {
         // Install user files
-        SetWindowText(hStatusText, L"Status: Extracting user files...");
+        SetWindowText(hStatusText, L"Extracting user files\u2026");
         std::wstring userFilesFolder = appDataDir + L"\\UserFiles";
         if (!InstallationManager::UnpackResource(IDR_ZIPFILE_USERFILES, userFilesFolder, InstallationManager::UnpackArchive, bOverwriteUserFiles))
         {
@@ -176,7 +209,7 @@ void RunInstallation(HWND hWnd)
     }
     SendMessage(hProgressBar, PBM_SETPOS, 100, 0);
 
-    SetWindowText(hStatusText, L"Status: Installation Complete!");
+    SetWindowText(hStatusText, L"Installation complete!");
     //MessageBox(hWnd, L"The CSVExporter Teal was successfully installed!", L"Success", MB_OK | MB_ICONINFORMATION);
 
     // Ask the user if they want to open the ReadMe file
@@ -189,58 +222,238 @@ void RunInstallation(HWND hWnd)
     SendMessage(hWnd, WM_CLOSE, 0, 0);
 }
 
-// Window Procedure to handle GUI events
+// ── Custom Drawing Helpers ─────────────────────────────────────
+
+void PaintButton(HDC hdc, HWND hBtn, bool hovered, bool disabled)
+{
+    RECT rc;
+    GetClientRect(hBtn, &rc);
+
+    COLORREF fillColor = disabled ? RGB(180, 180, 180) : (hovered ? CLR_BTN_HOVER : CLR_BTN_BG);
+    COLORREF textColor = disabled ? RGB(100, 100, 100) : CLR_TEXT_LIGHT;
+
+    // Draw rounded-rect button
+    HBRUSH btnBrush = CreateSolidBrush(fillColor);
+    HBRUSH oldBrush = (HBRUSH)SelectObject(hdc, btnBrush);
+    HPEN pen = CreatePen(PS_SOLID, 1, fillColor);
+    HPEN oldPen = (HPEN)SelectObject(hdc, pen);
+
+    // Simple filled rectangle (rounded corners are tricky without extended region code)
+    RoundRect(hdc, rc.left, rc.top, rc.right, rc.bottom, 6, 6);
+
+    SelectObject(hdc, oldBrush);
+    SelectObject(hdc, oldPen);
+    DeleteObject(btnBrush);
+    DeleteObject(pen);
+
+    // Draw centered text
+    SetBkMode(hdc, TRANSPARENT);
+    SetTextColor(hdc, textColor);
+
+    HFONT hFont = CreateFont(17, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, ANSI_CHARSET,
+        OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+        DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+    HFONT oldFont = (HFONT)SelectObject(hdc, hFont);
+
+    RECT textRc = rc;
+    DrawText(hdc, L"Install", -1, &textRc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+
+    SelectObject(hdc, oldFont);
+    DeleteObject(hFont);
+}
+
+void SetInstallButtonState(bool hovered)
+{
+    bInstallHovered = hovered;
+    InvalidateRect(hInstallBtn, NULL, TRUE);
+}
+
+// ── Window Procedure ───────────────────────────────────────────
+
 LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
 {
     switch (uMsg) 
     {
         case WM_CREATE: 
         {
-            HFONT hFont = CreateFont(18, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, ANSI_CHARSET,
-                OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
+            // Allocate brushes once
+            hBgBrush     = CreateSolidBrush(CLR_BG);
+            hHeaderBrush = CreateSolidBrush(CLR_HEADER_BG);
+
+            // Fonts
+            HFONT hFontTitle = CreateFont(20, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, ANSI_CHARSET,
+                OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
                 DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
 
-            HWND hTitle = CreateWindow(L"STATIC", L"Welcome to the CSVExporter installer",
-                WS_VISIBLE | WS_CHILD,
-                20, 15, 350, 25, hWnd, NULL, NULL, NULL);
-            SendMessage(hTitle, WM_SETFONT, (WPARAM)hFont, TRUE);
+            HFONT hFontSubtitle = CreateFont(15, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, ANSI_CHARSET,
+                OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+
+            HFONT hFontBody = CreateFont(16, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, ANSI_CHARSET,
+                OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+
+            HFONT hFontSmall = CreateFont(14, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, ANSI_CHARSET,
+                OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+
+            // ── Header area is custom-drawn in WM_PAINT ──
+            // Title text drawn over dark header
+            hTitleLabel = CreateWindow(L"STATIC", L"CSVExporter Teal",
+                WS_VISIBLE | WS_CHILD | SS_LEFT | SS_NOPREFIX,
+                MARGIN, 14, 300, 28, hWnd, (HMENU)IDC_TITLE_LABEL, NULL, NULL);
+            SendMessage(hTitleLabel, WM_SETFONT, (WPARAM)hFontTitle, TRUE);
+
+            hSubtitleLabel = CreateWindow(L"STATIC", L"Installer",
+                WS_VISIBLE | WS_CHILD | SS_LEFT | SS_NOPREFIX,
+                MARGIN, 38, 300, 20, hWnd, (HMENU)IDC_SUBTITLE_LABEL, NULL, NULL);
+            SendMessage(hSubtitleLabel, WM_SETFONT, (WPARAM)hFontSubtitle, TRUE);
+
+            // ── Options section ──
+            int yPos = HEADER_HEIGHT + 20;
+
+            hSectionLabel = CreateWindow(L"STATIC", L"Options",
+                WS_VISIBLE | WS_CHILD | SS_LEFT | SS_NOPREFIX,
+                MARGIN, yPos, 200, 22, hWnd, (HMENU)IDC_SECTION_LABEL, NULL, NULL);
+            SendMessage(hSectionLabel, WM_SETFONT, (WPARAM)hFontSubtitle, TRUE);
+            yPos += 30;
 
             hCheckboxUserFiles = CreateWindow(L"BUTTON", L"Install optional user files",
                 WS_VISIBLE | WS_CHILD | BS_AUTOCHECKBOX,
-                25, 50, 340, 25, hWnd, (HMENU)IDC_CHECKBOX_USERFILES, NULL, NULL);
-            SendMessage(hCheckboxUserFiles, WM_SETFONT, (WPARAM)hFont, TRUE);
+                MARGIN + 4, yPos, 380, 26, hWnd, (HMENU)IDC_CHECKBOX_USERFILES, NULL, NULL);
+            SendMessage(hCheckboxUserFiles, WM_SETFONT, (WPARAM)hFontBody, TRUE);
             SendMessage(hCheckboxUserFiles, BM_SETCHECK, BST_CHECKED, 0);
+            yPos += 32;
 
             hCheckboxUserFilesOverwrite = CreateWindow(L"BUTTON", L"Overwrite existing user files",
                 WS_VISIBLE | WS_CHILD | BS_AUTOCHECKBOX,
-                25, 80, 340, 25, hWnd, (HMENU)IDC_CHECKBOX_USERFILES_OVERWRITE, NULL, NULL);
-            SendMessage(hCheckboxUserFilesOverwrite, WM_SETFONT, (WPARAM)hFont, TRUE);
+                MARGIN + 4, yPos, 380, 26, hWnd, (HMENU)IDC_CHECKBOX_USERFILES_OVERWRITE, NULL, NULL);
+                                                SendMessage(hCheckboxUserFilesOverwrite, WM_SETFONT, (WPARAM)hFontBody, TRUE);
+            yPos += 40;
 
-            hStatusText = CreateWindow(L"STATIC", L"Status: Ready to install.",
-                WS_VISIBLE | WS_CHILD,
-                20, 120, 350, 20, hWnd, (HMENU)IDC_STATUS_TEXT, NULL, NULL);
-            SendMessage(hStatusText, WM_SETFONT, (WPARAM)hFont, TRUE);
-           
-            hProgressBar = CreateWindow(PROGRESS_CLASS, L"",
+            // ── Status & Progress ──
+            hStatusText = CreateWindow(L"STATIC", L"Ready to install.",
+                WS_VISIBLE | WS_CHILD | SS_LEFT,
+                MARGIN, yPos, 400, 22, hWnd, (HMENU)IDC_STATUS_TEXT, NULL, NULL);
+            SendMessage(hStatusText, WM_SETFONT, (WPARAM)hFontSmall, TRUE);
+            yPos += 28;
+
+                        hProgressBar = CreateWindow(PROGRESS_CLASS, L"",
                 WS_VISIBLE | WS_CHILD | PBS_SMOOTH,
-                25, 150, 335, 20, hWnd, (HMENU)IDC_PROGRESS_BAR, NULL, NULL);
-
-            // Define minimum and maximum scale range (0 to 100)
+                MARGIN, yPos, WIN_WIDTH - MARGIN * 2, 10, hWnd, (HMENU)IDC_PROGRESS_BAR, NULL, NULL);
             SendMessage(hProgressBar, PBM_SETRANGE, 0, MAKELPARAM(0, 100));
+            SendMessage(hProgressBar, PBM_SETBARCOLOR, 0, CLR_ACCENT);
+            yPos += 24;
 
-            hInstallBtn = CreateWindow(L"BUTTON", L"Install Now",
-                WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON,
-                250, 180, 120, 35, hWnd, (HMENU)IDC_INSTALL_BUTTON, NULL, NULL);
-            SendMessage(hInstallBtn, WM_SETFONT, (WPARAM)hFont, TRUE);
+                        // ── Install Button (owner-drawn) ──
+            hInstallBtn = CreateWindow(L"BUTTON", L"Install",
+                WS_VISIBLE | WS_CHILD | BS_OWNERDRAW | WS_TABSTOP,
+                WIN_WIDTH - MARGIN - 120, yPos, 120, 38, hWnd, (HMENU)IDC_INSTALL_BUTTON, NULL, NULL);
+
             break;
         }
 
-        // Intercept drawing message to make static text and checkbox background transparent
+                        case WM_ERASEBKGND:
+        {
+            HDC hdc = (HDC)wParam;
+            RECT rc;
+            GetClientRect(hWnd, &rc);
+
+            // Fill body with light grey
+            RECT bodyRect = { 0, HEADER_HEIGHT, rc.right, rc.bottom };
+            FillRect(hdc, &bodyRect, hBgBrush);
+
+            // Fill header with dark color
+            RECT hdrRect = { 0, 0, rc.right, HEADER_HEIGHT };
+            FillRect(hdc, &hdrRect, hHeaderBrush);
+
+            // Accent line under header
+            HPEN pen = CreatePen(PS_SOLID, 2, CLR_ACCENT);
+            HPEN oldPen = (HPEN)SelectObject(hdc, pen);
+            MoveToEx(hdc, 0, HEADER_HEIGHT - 1, NULL);
+            LineTo(hdc, rc.right, HEADER_HEIGHT - 1);
+            SelectObject(hdc, oldPen);
+            DeleteObject(pen);
+
+            return 1; // We handled it
+        }
+
+        case WM_PAINT:
+        {
+            PAINTSTRUCT ps;
+            HDC hdc = BeginPaint(hWnd, &ps);
+            EndPaint(hWnd, &ps);
+            return 0;
+        }
+
+        case WM_DRAWITEM:
+        {
+            DRAWITEMSTRUCT* dis = (DRAWITEMSTRUCT*)lParam;
+            if (dis->CtlID == IDC_INSTALL_BUTTON)
+            {
+                PaintButton(dis->hDC, dis->hwndItem, bInstallHovered, bInstallDisabled);
+                return TRUE;
+            }
+            break;
+        }
+
         case WM_CTLCOLORSTATIC: 
         {
             HDC hdcStatic = (HDC)wParam;
-            SetBkMode(hdcStatic, TRANSPARENT); // Erases grey backgrounds from text blocks
-            return (INT_PTR)hBackgroundBrush;  // Blends control bounding regions cleanly into white
+            HWND hCtrl = (HWND)lParam;
+            SetBkMode(hdcStatic, TRANSPARENT);
+
+            // Header labels get white text on dark background
+            if (hCtrl == hTitleLabel || hCtrl == hSubtitleLabel)
+            {
+                SetTextColor(hdcStatic, CLR_TEXT_LIGHT);
+                return (INT_PTR)hHeaderBrush;
+            }
+
+            // Section label gets accent color
+            if (hCtrl == hSectionLabel)
+            {
+                SetTextColor(hdcStatic, CLR_ACCENT);
+                return (INT_PTR)hBgBrush;
+            }
+
+            // Status text gets muted color
+            if (hCtrl == hStatusText)
+            {
+                SetTextColor(hdcStatic, CLR_TEXT_MUTED);
+                return (INT_PTR)hBgBrush;
+            }
+
+            // Default: dark text on light background
+            SetTextColor(hdcStatic, CLR_TEXT_DARK);
+            return (INT_PTR)hBgBrush;
+        }
+
+        case WM_CTLCOLORBTN:
+        {
+            HDC hdcBtn = (HDC)wParam;
+            SetBkMode(hdcBtn, TRANSPARENT);
+            return (INT_PTR)hBgBrush;
+        }
+
+                                                case WM_MOUSEMOVE:
+        {
+            if (!bInstallDisabled && hInstallBtn)
+            {
+                // Convert button rect from screen coords to parent client coords
+                RECT btnRect;
+                GetWindowRect(hInstallBtn, &btnRect);
+                MapWindowPoints(NULL, hWnd, (POINT*)&btnRect, 2);
+
+                POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+                bool nowHovered = PtInRect(&btnRect, pt) ? true : false;
+
+                if (nowHovered != bInstallHovered)
+                {
+                    SetInstallButtonState(nowHovered);
+                }
+            }
+            break;
         }
 
         case WM_COMMAND: 
@@ -261,11 +474,10 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
                     EnableWindow(hCheckboxUserFilesOverwrite, FALSE);
                     SendMessage(hCheckboxUserFilesOverwrite, BM_SETCHECK, BST_UNCHECKED, 0);
                 }
-                // Triggers window to clean-refresh options layout immediately
                 InvalidateRect(hWnd, NULL, TRUE);
             }
 
-            if (controlId == IDC_INSTALL_BUTTON) 
+            if (controlId == IDC_INSTALL_BUTTON && notificationCode == BN_CLICKED) 
             {
                 std::thread(RunInstallation, hWnd).detach();
             }
@@ -273,7 +485,8 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
         }
 
         case WM_DESTROY:
-            DeleteObject(hBackgroundBrush); // Free brush resource allocation
+            if (hBgBrush) DeleteObject(hBgBrush);
+            if (hHeaderBrush) DeleteObject(hHeaderBrush);
             PostQuitMessage(0);
             return 0;
     }
@@ -283,7 +496,8 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow) 
 {
-    InitCommonControls();
+    INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_PROGRESS_CLASS | ICC_STANDARD_CLASSES };
+    InitCommonControlsEx(&icc);
 
     const wchar_t CLASS_NAME[] = L"InstallerWindowClass";
 
@@ -291,15 +505,19 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     wc.lpfnWndProc = WindowProc;
     wc.hInstance = hInstance;
     wc.lpszClassName = CLASS_NAME;
-    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1); // White background
+    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
     wc.hCursor = LoadCursor(NULL, IDC_ARROW);
 
     RegisterClass(&wc);
 
+            DWORD dwStyle = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+
+    // Create window with initial size estimate
     HWND hWnd = CreateWindowEx(
-        0, CLASS_NAME, L"CSVExporter Installer",
-        WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
-        CW_USEDEFAULT, CW_USEDEFAULT, 400, 270,
+        0, CLASS_NAME, L"CSVExporter Teal Installer",
+        dwStyle,
+        CW_USEDEFAULT, CW_USEDEFAULT,
+        WIN_WIDTH + 16, CLIENT_HEIGHT + 60,
         NULL, NULL, hInstance, NULL
     );
 
@@ -307,6 +525,25 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     {
         return 0;
     }
+
+    // Measure actual non-client area and resize to get exact client dimensions
+    RECT rcWin, rcClient;
+    GetWindowRect(hWnd, &rcWin);
+    GetClientRect(hWnd, &rcClient);
+    int ncWidth  = (rcWin.right - rcWin.left) - rcClient.right;
+    int ncHeight = (rcWin.bottom - rcWin.top) - rcClient.bottom;
+
+    SetWindowPos(hWnd, NULL, 0, 0,
+        WIN_WIDTH + ncWidth, CLIENT_HEIGHT + ncHeight,
+        SWP_NOZORDER | SWP_NOACTIVATE);
+
+    // Center window on screen
+    GetWindowRect(hWnd, &rcWin);
+    int scrW = GetSystemMetrics(SM_CXSCREEN);
+    int scrH = GetSystemMetrics(SM_CYSCREEN);
+    int x = (scrW - (rcWin.right - rcWin.left)) / 2;
+    int y = (scrH - (rcWin.bottom - rcWin.top)) / 2;
+    SetWindowPos(hWnd, NULL, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
 
     ShowWindow(hWnd, nCmdShow);
 
