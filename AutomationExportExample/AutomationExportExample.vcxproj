@@ -409,6 +409,11 @@
     <ClInclude Include="StringUtils.h" />
     <ClInclude Include="targetver.h" />
     <ClInclude Include="VersionChecker.h" />
+    <ClInclude Include="JsonManager.h" />
+    <ClInclude Include="XmlManager.h" />
+    <ClInclude Include="UiTranslations.h" />
+    <ClInclude Include="ExportManifest.h" />
+    <ClInclude Include="PreviewSettings.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="csvExporter.cpp" />
@@ -460,6 +465,11 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release_AlRilma|x64'">Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="VersionChecker.cpp" />
+    <ClCompile Include="JsonManager.cpp" />
+    <ClCompile Include="XmlManager.cpp" />
+    <ClCompile Include="UiTranslations.cpp" />
+    <ClCompile Include="ExportManifest.cpp" />
+    <ClCompile Include="PreviewSettings.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Resources\csvExporter_dataset.json" />

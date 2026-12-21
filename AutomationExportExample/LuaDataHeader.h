@@ -12,6 +12,7 @@ struct LuaDataHeader
 		HeaderName = name;
 		CSVDataType = type;
 		DoNotTranslate = doNotTranslate;
+		Precision = -1;
 	}
 
 	//void SetData(std::wstring data) { Data = data; }
@@ -20,6 +21,8 @@ struct LuaDataHeader
 	std::wstring HeaderName;
 	CSVDataType CSVDataType;
 	bool DoNotTranslate;
+	int Precision; // -1 = default (6 decimal places), >= 0 = use this precision
 
 	//std::wstring Data;
 };
+

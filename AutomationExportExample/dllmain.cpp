@@ -22,22 +22,18 @@
 #include "VersionChecker.h"
 #include "ExportPrefs.h"
 #include "ExportCustomParamsManager.h"
+#include "UiTranslations.h"
+#include "PreviewSettings.h"
 
 //Gets the plugin name, to be displayed in the drop-down list of available plugins
 AuCarExpErrorCode AuCarExportDLL::GetExporterName(AuCarExpArray<wchar_t>& name, wchar_t const* locale)
 {
-	//Locale handling example (Automation default locale is "en-GB")
-	//go go Google Translate (don't do this for actual plugin text :) )
+	UiTranslations::Initialize();
+	std::wstring lang = UiTranslations::ExtractLanguageFromLocale(locale);
 
-	//your prefered strings handling method should go in here
-
-	//Languages supported by Automation at the time of writing this:
-	//(looking only at the language and not the region is enough for this example)
-	
-	//default to English
-	wcscpy_s(name.GetData(), name.GetCount(), L"CSVExporter Teal");
-	
-
+	// Try to get translated plugin name, fall back to English, then default
+	std::wstring transName = UiTranslations::Get(L"plugin_name", L"CSVExporter Teal");
+	wcscpy_s(name.GetData(), name.GetCount(), transName.c_str());
 	return AuCarExpErrorCode_Success;
 }
 
@@ -51,7 +47,6 @@ AuCarExpErrorCode AuCarExportDLL::GetExporterVersion(unsigned int* VersionNumber
 #ifdef ARCHITECTURE_x64
 	VersionChecker::RunVersionCheck();
 #endif
-
 	return AuCarExpErrorCode_Success;
 }
 
@@ -72,7 +67,6 @@ AuCarExpErrorCode AuCarExportDLL::GetRequiredStringDataCount(unsigned int* retCo
 	}
 
 	Logger::FreeLogger();
-
 	return AuCarExpErrorCode_Success;
 }
 
@@ -82,64 +76,50 @@ AuCarExpErrorCode AuCarExportDLL::GetRequiredStringData(AuCarExpArray<AuCarExpUI
 	Logger::CreateLogger(L"CSVExporterTeal-PreInit.log", false);
 	Logger::GetLogger()->Log(L"GetRequiredStringData");
 
+	UiTranslations::Initialize();
+	std::wstring lang = UiTranslations::ExtractLanguageFromLocale(locale);
+
 	unsigned int stringDataCount = ExporterStringData_Count;
 
-	ExportCustomParamsGroup exportParams;
+	ExportPrefs prefs = ExportPrefs::LoadFromFile();
 
+	wcscpy_s(stringData[ExporterStringData_FileName].Label, UiTranslations::Get(L"file_name", L"File Name").c_str());
+	wcscpy_s(stringData[ExporterStringData_FileName].ToolTip, UiTranslations::Get(L"file_name_tooltip", L"The .csv/.json/.xml file the data will be put into").c_str());
+	wcscpy_s(stringData[ExporterStringData_FileName].Value, L"[PlayerName] [PlatformName] [TrimName]");
+
+	wcscpy_s(stringData[ExporterStringData_CSVDelimiter].Label, UiTranslations::Get(L"csv_delimiter", L"CSV Delimiter").c_str());
+	wcscpy_s(stringData[ExporterStringData_CSVDelimiter].ToolTip, UiTranslations::Get(L"csv_delimiter_tooltip", L"The character(s) to use as the delimiter for columns of data").c_str());
+	wcscpy_s(stringData[ExporterStringData_CSVDelimiter].Value, prefs.Delimiter);
+
+	wcscpy_s(stringData[ExporterStringData_LuaFileName].Label, UiTranslations::Get(L"lua_file", L"Lua File").c_str());
+	wcscpy_s(stringData[ExporterStringData_LuaFileName].ToolTip, UiTranslations::Get(L"lua_file_tooltip", L"The name of the Lua code file in the CSVExporter Teal user data folder. A .lua extension is added automatically if one is not provided. The default file is used if left blank. Multiple files names can be provided separated by commas, they will be loaded in the provided order. \"*\" can be used to inject the default file into the order").c_str());
+	wcscpy_s(stringData[ExporterStringData_LuaFileName].Value, prefs.LuaFile);
+
+	wcscpy_s(stringData[ExporterStringData_DataJSONFileName].Label, UiTranslations::Get(L"dataset_file", L"Dataset File").c_str());
+	wcscpy_s(stringData[ExporterStringData_DataJSONFileName].ToolTip, UiTranslations::Get(L"dataset_file_tooltip", L"The name of the dataset JSON file in the CSVExporter Teal user data folder. A .json extension is added automatically if one is not provided. The default file is used if left blank. Multiple files names can be provided separated by commas, they will be loaded in the provided order. \"*\" can be used to inject the default file into the order").c_str());
+	wcscpy_s(stringData[ExporterStringData_DataJSONFileName].Value, prefs.DataFile);
+
+	wcscpy_s(stringData[ExporterStringData_TranslationsJSONFileName].Label, UiTranslations::Get(L"translations_file", L"Translations File").c_str());
+	wcscpy_s(stringData[ExporterStringData_TranslationsJSONFileName].ToolTip, UiTranslations::Get(L"translations_file_tooltip", L"The name of the translations JSON file in the CSVExporter Teal user data folder. A .json extension is added automatically if one is not provided. The default file is used if left blank. Multiple files names can be provided separated by commas, they will be loaded in the provided order. \"*\" can be used to inject the default file into the order").c_str());
+	wcscpy_s(stringData[ExporterStringData_TranslationsJSONFileName].Value, prefs.TranslationsFile);
+
+	wcscpy_s(stringData[ExporterStringData_Locale].Label, UiTranslations::Get(L"locale", L"Locale").c_str());
+	wcscpy_s(stringData[ExporterStringData_Locale].ToolTip, UiTranslations::Get(L"locale_tooltip", L"The system locale to use for data and text formatting. Can be used along with a custom delimiter to export decimal point numbers with commas as delimiters. Examples: en-US, en-GB, ru-RU").c_str());
+	wcscpy_s(stringData[ExporterStringData_Locale].Value, prefs.Locale);
+
+	wcscpy_s(stringData[ExporterStringData_OutputFormat].Label, UiTranslations::Get(L"output_format", L"Output Format").c_str());
+	wcscpy_s(stringData[ExporterStringData_OutputFormat].ToolTip, UiTranslations::Get(L"output_format_tooltip", L"The output file format: csv, json, or xml").c_str());
+	wcscpy_s(stringData[ExporterStringData_OutputFormat].Value, prefs.OutputFormat);
+
+	Logger::GetLogger()->Log(L"GetRequiredStringData: Loading prefs data");
+
+	ExportCustomParamsGroup exportParams;
 	TCHAR path[MAX_PATH];
 	if (SHGetFolderPathW(0, CSIDL_LOCAL_APPDATA, 0, SHGFP_TYPE_CURRENT, path) == S_OK)
 	{
 		std::wstring exportParamDir = path + AuExpManager::APPDATA_EXPORTER_DIR + L"\\UserFiles\\.ExportParams";
-		exportParams = ExportCustomParamsManager::LoadParameterJSONs(exportParamDir, true, false);
-		stringDataCount += exportParams.StringParams.size();
+		exportParams = ExportCustomParamsManager::LoadParameterJSONs(exportParamDir, false, false);
 	}
-
-	if (stringData.GetCount() != stringDataCount)
-	{
-		//Automation has not given us the number of items we asked for
-		//(this should never happen)
-		Logger::FreeLogger();
-		return AuCarExpErrorCode_UnknownError;
-	}
-
-	//set the values:
-	wcscpy_s(stringData[ExporterStringData_FileName].Label, L"File Name");//label
-	wcscpy_s(stringData[ExporterStringData_FileName].ToolTip, L"The .csv file the data will be put into");
-	wcscpy_s(stringData[ExporterStringData_FileName].Value, L"[PlayerName] [PlatformName] [TrimName]");//default value
-
-	//wcscpy_s(stringData[1].Label, L"Engine Name");//label
-	//wcscpy_s(stringData[1].Value, L"");//default value, containing wildcards to be filled with information from Automation
-
-	ExportPrefs prefs = ExportPrefs::LoadFromFile();
-
-	//std::wstring delimiter = L"";
-	//delimiter += prefs.Delimiter;
-	wcscpy_s(stringData[ExporterStringData_CSVDelimiter].Label, L"CSV Delimiter"); //label
-	//wcscpy_s(stringData[ExporterStringData_CSVDelimiter].Value, delimiter.c_str()); //default value, containing wildcards to be filled with information from Automation
-	wcscpy_s(stringData[ExporterStringData_CSVDelimiter].ToolTip, L"The character(s) to use as the delimiter for columns of data");
-	wcscpy_s(stringData[ExporterStringData_CSVDelimiter].Value, prefs.Delimiter);
-
-	//std::wstring luaFile = prefs.LuaFile;
-	wcscpy_s(stringData[ExporterStringData_LuaFileName].Label, L"Lua File");
-	wcscpy_s(stringData[ExporterStringData_LuaFileName].ToolTip, L"The name of the Lua code file in the CSVExporter Teal user data folder. A .lua extension is added automatically if one is not provided. The default file is used if left blank. Multiple files names can be provided separated by commas, they will be loaded in the provided order. \"*\" can be used to inject the default file into the order");
-	wcscpy_s(stringData[ExporterStringData_LuaFileName].Value, prefs.LuaFile);
-
-	//std::wstring datasetFile = prefs.DataFile;
-	wcscpy_s(stringData[ExporterStringData_DataJSONFileName].Label, L"Dataset File");
-	wcscpy_s(stringData[ExporterStringData_DataJSONFileName].ToolTip, L"The name of the dataset JSON file in the CSVExporter Teal user data folder. A .json extension is added automatically if one is not provided. The default file is used if left blank. The default file is used if left blank. Multiple files names can be provided separated by commas, they will be loaded in the provided order. \"*\" can be used to inject the default file into the order");
-	wcscpy_s(stringData[ExporterStringData_DataJSONFileName].Value, prefs.DataFile);
-
-	//std::wstring translationsFile = prefs.TranslationsFile;
-	wcscpy_s(stringData[ExporterStringData_TranslationsJSONFileName].Label, L"Translations File");
-	wcscpy_s(stringData[ExporterStringData_TranslationsJSONFileName].ToolTip, L"The name of the translations JSON file in the CSVExporter Teal user data folder. A .json extension is added automatically if one is not provided. The default file is used if left blank. The default file is used if left blank. Multiple files names can be provided separated by commas, they will be loaded in the provided order. \"*\" can be used to inject the default file into the order");
-	wcscpy_s(stringData[ExporterStringData_TranslationsJSONFileName].Value, prefs.TranslationsFile);
-
-	//std::wstring localeName = prefs.Locale;
-	wcscpy_s(stringData[ExporterStringData_Locale].Label, L"Locale");
-	wcscpy_s(stringData[ExporterStringData_Locale].ToolTip, L"The system locale to use for data and text formatting. Can be used along with a custom delimiter to export decimal point numbers with commas as delimiters. Examples: en-US, en-GB, ru-RU");
-	wcscpy_s(stringData[ExporterStringData_Locale].Value, prefs.Locale);
-
-	Logger::GetLogger()->Log(L"GetRequiredStringData: Loading prefs data");
 
 	std::unordered_map<std::wstring, std::wstring> exportParamSaveTable =
 		ExportCustomStringParamPrefs::ToWStringMap(ExportCustomStringParamPrefs::LoadFromFile(AuExpManager::APPDATA_EXPORTER_PREFS_DIR));
@@ -179,7 +159,6 @@ AuCarExpErrorCode AuCarExportDLL::GetRequiredBoolDataCount(unsigned int* retCoun
 		ExportCustomParamsGroup exportParams = ExportCustomParamsManager::LoadParameterJSONs(exportParamDir, false, false);
 		*retCount += exportParams.BoolParams.size();
 	}
-
 	Logger::FreeLogger();
 	return AuCarExpErrorCode_Success;
 }
@@ -189,14 +168,20 @@ AuCarExpErrorCode AuCarExportDLL::GetRequiredBoolData(AuCarExpArray<AuCarExpUIBo
 {
 	Logger::CreateLogger(L"CSVExporterTeal-PreInit.log", false);
 	Logger::GetLogger()->Log(L"GetRequiredBoolData");
+
+	UiTranslations::Initialize();
+
 	unsigned int boolDataCount = ExporterBoolData_Count;
 
 	ExportPrefs prefs = ExportPrefs::LoadFromFile();
 
-	wcscpy_s(boolData[ExporterBoolData_RequireSameHeader].Label, L"Require Same Header"); //label
-	//wcscpy_s(stringData[ExporterStringData_CSVDelimiter].Value, delimiter.c_str()); //default value, containing wildcards to be filled with information from Automation
-	wcscpy_s(boolData[ExporterBoolData_RequireSameHeader].ToolTip, L"If checked, when writing to an existing file with a mismatched header the exporter will throw an error. Otherwise it will write rows even if they don't match the header");
+	wcscpy_s(boolData[ExporterBoolData_RequireSameHeader].Label, UiTranslations::Get(L"require_same_header", L"Require Same Header").c_str());
+	wcscpy_s(boolData[ExporterBoolData_RequireSameHeader].ToolTip, UiTranslations::Get(L"require_same_header_tooltip", L"If checked, when writing to an existing file with a mismatched header the exporter will throw an error. Otherwise it will write rows even if they don't match the header").c_str());
 	boolData[ExporterBoolData_RequireSameHeader].Value = prefs.RequireSameHeader;
+
+	wcscpy_s(boolData[ExporterBoolData_AutoOpenFolder].Label, UiTranslations::Get(L"auto_open_folder", L"Auto-Open Export Folder").c_str());
+	wcscpy_s(boolData[ExporterBoolData_AutoOpenFolder].ToolTip, UiTranslations::Get(L"auto_open_folder_tooltip", L"If checked, automatically opens the Windows Explorer at the export folder after a successful export").c_str());
+	boolData[ExporterBoolData_AutoOpenFolder].Value = prefs.AutoOpenFolder;
 
 
 	ExportCustomParamsGroup exportParams;
@@ -251,7 +236,6 @@ AuCarExpErrorCode AuCarExportDLL::GetExportDirectory(AuCarExpArray<wchar_t>& ret
 	wcscpy_s(retDir.GetData(), retDir.GetCount(), AuExpManager::GetExportDirectory());
 
 	//set the flags to none:
-
 	return AuCarExpErrorCode_Success;
 }
 
@@ -279,7 +263,6 @@ AuCarExpErrorCode AuCarExportDLL::EndExport()
 	AuExpManager::GetInstance()->EndExport();
 
 	Logger::GetLogger()->Log(L"EndExport");
-
 	return AuCarExpErrorCode_Success;
 }
 
@@ -402,52 +385,30 @@ AuCarExpErrorCode AuCarExportDLL::SetStampTexture(AuCarExpTexture* stampTexture)
 //Get render information required to generate a preview image
 AuCarExpErrorCode AuCarExportDLL::GetPreviewImageData(unsigned int* retTextureWidth, unsigned int* retTextureHeight, float* retFOV)
 {
-	*retTextureWidth = 500;//required image width in pixels
-	*retTextureHeight = 281;//required image height in pixels
-	*retFOV = 17.0f;//required field of view
+	PreviewSettings settings = PreviewSettings::LoadFromFile();
 
+	*retTextureWidth = settings.Width;
+	*retTextureHeight = settings.Height;
+	*retFOV = settings.FOV;
 	return AuCarExpErrorCode_Success;
 }
 
 //Get camera transform information required to generate a preview image
 AuCarExpErrorCode AuCarExportDLL::GetPreviewTransformData(const AuCarExpVector* carMin, const AuCarExpVector* carMax, AuCarExpVector* retPosition, AuCarExpVector* retLookAt)
 {
+	PreviewSettings settings = PreviewSettings::LoadFromFile();
+
 	float carLength = carMax->z - carMin->z;
 	float carHeight = carMax->y - carMin->y;
-
-	/*
-
-	retLookAt->x = (carMin->x + carMax->x) * 0.5f;
-	retLookAt->y = (carMin->y + carMax->y) * 0.5f;
-	retLookAt->z = (carMin->z + carMax->z) * 0.5f;
-
-	retLookAt->z += 0.05f * carLength;
-	retLookAt->y -= 0.02f * carHeight;
-
-	*retPosition = *retLookAt;
-
-	retPosition->x -= 1.65f * carLength;
-	retPosition->z += 0.5f * carLength * 2.25f;
-
-	retPosition->y += 0.3f * carHeight * 1.12f;
-
-	*/
 
 	retLookAt->x = (carMin->x + carMax->x) * 0.0f;
 	retLookAt->y = (carMin->y + carMax->y) * 0.5f;
 	retLookAt->z = (carMin->z + carMax->z) * 0.5f;
 
-	//retLookAt->z += 0.05f * carLength;
 	retLookAt->y -= 0.02f * carHeight;
-
 	*retPosition = *retLookAt;
 
-	retPosition->x -= 3.5f * carLength;
-	//retPosition->z += 0.2f * carLength;
-	//retPosition->z = (carMin->z + carMax->z) * 0.8f;
-
-	//retPosition->y += 1.0f * carHeight;
-
+	retPosition->x -= settings.CameraDistanceMultiplier * carLength;
 	return AuCarExpErrorCode_Success;
 }
 
@@ -559,3 +520,6 @@ AuCarExpErrorCode AuCarExportDLL::GetDialogData(AuCarExpUIDialogData* retDialogD
 #endif
 
 //_declspec(dllimport) void CheckExporterVersion();
+
+
+

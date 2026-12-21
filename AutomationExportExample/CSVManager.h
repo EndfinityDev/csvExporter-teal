@@ -19,6 +19,7 @@ public:
 private:
 	inline void WriteHeader(std::wofstream& outputFile, std::wstring headerText) const { outputFile << headerText; }
 	void WriteData(std::wofstream& outputFile, std::vector<LuaDataHeader>& luaDataHeaders) const;
+	void WriteQuotedValue(std::wofstream& outputFile, const std::wstring& value) const;
 
 	std::wstring BuildCSVHeaderString(std::vector<LuaDataHeader>& luaDataHeaders, const std::locale& locale) const;
 	bool CheckSameHeader(const std::wstring& headerString) const;

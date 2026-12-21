@@ -20,6 +20,10 @@
 #include "DirectoryManager.h"
 #include "ExportPrefs.h"
 #include "ExportCustomParamsManager.h"
+#include "ExportManifest.h"
+#include "JsonManager.h"
+#include "XmlManager.h"
+#include "BuildDate.h"
 
 const std::wstring AuExpManager::APPDATA_EXPORTER_DIR = L"\\AutomationGame\\CSVExporter Teal";
 const std::wstring AuExpManager::APPDATA_EXPORTER_PREFS_DIR = L"\\AutomationGame\\ExporterPrefs\\";
@@ -34,6 +38,48 @@ AuExpManager::AuExpManager() :
 	s_Instance = this;
 }
 
+void AuExpManager::AddError(const std::wstring& msg)
+{
+	m_Errors.push_back(msg);
+	Logger::GetLogger()->Log(L"[Error] " + msg);
+}
+
+void AuExpManager::AddWarning(const std::wstring& msg)
+{
+	m_Warnings.push_back(msg);
+	Logger::GetLogger()->Log(L"[Warning] " + msg);
+}
+
+void AuExpManager::ReportErrors()
+{
+	if (!m_Errors.empty())
+	{
+		std::wstring errorMsg = L"Export completed with " + std::to_wstring(m_Errors.size()) + L" error(s):\n\n";
+		for (size_t i = 0; i < m_Errors.size(); i++)
+		{
+			errorMsg += L"  - " + m_Errors[i] + L"\n";
+		}
+		if (!m_Warnings.empty())
+		{
+			errorMsg += L"\n" + std::to_wstring(m_Warnings.size()) + L" warning(s):\n\n";
+			for (size_t i = 0; i < m_Warnings.size(); i++)
+			{
+				errorMsg += L"  - " + m_Warnings[i] + L"\n";
+			}
+		}
+		MessageBoxManager::ShowMessageBox(errorMsg, L"Export Warnings");
+	}
+	else if (!m_Warnings.empty())
+	{
+		std::wstring warnMsg = L"Export completed with " + std::to_wstring(m_Warnings.size()) + L" warning(s):\n\n";
+		for (size_t i = 0; i < m_Warnings.size(); i++)
+		{
+			warnMsg += L"  - " + m_Warnings[i] + L"\n";
+		}
+		MessageBoxManager::ShowMessageBox(warnMsg, L"Export Warnings");
+	}
+}
+
 
 AuCarExpErrorCode AuExpManager::Init(const AuCarExpCarData* carData)
 {
@@ -46,6 +92,28 @@ AuCarExpErrorCode AuExpManager::Init(const AuCarExpCarData* carData)
 	m_Delimiter = carData->GetStringData(ExporterStringData_CSVDelimiter)->Value;
 	m_Locale = carData->GetStringData(ExporterStringData_Locale)->Value;
 	m_RequireSameCSVHeader = carData->GetBoolData(ExporterBoolData_RequireSameHeader)->Value;
+	m_AutoOpenFolder = carData->GetBoolData(ExporterBoolData_AutoOpenFolder)->Value;
+
+	// Validate delimiter - warn if empty or contains newlines
+	if (m_Delimiter.empty())
+	{
+		m_Delimiter = L",";
+		AddWarning(L"Empty CSV delimiter specified, defaulting to comma");
+	}
+	else if (m_Delimiter.find(L'\n') != std::wstring::npos || m_Delimiter.find(L'\r') != std::wstring::npos)
+	{
+		Logger::GetLogger()->Log(L"[ExportManager] Delimiter contains newline characters, resetting to comma");
+		m_Delimiter = L",";
+		AddWarning(L"Delimiter contained newline characters, reset to comma");
+	}
+
+	// Get output format, default to csv
+	m_OutputFormat = carData->GetStringData(ExporterStringData_OutputFormat)->Value;
+	// Convert to lowercase for case-insensitive comparison
+	for (wchar_t& c : m_OutputFormat)
+	{
+		if (c >= L'A' && c <= L'Z') c += 32;
+	}
 
 	//get the user's documents directory:
 	if (SHGetFolderPathW(0, CSIDL_LOCAL_APPDATA, 0, SHGFP_TYPE_CURRENT, path) == S_OK)
@@ -104,14 +172,17 @@ AuCarExpErrorCode AuExpManager::Init(const AuCarExpCarData* carData)
 
 		if (!LoadLuaResource())
 		{
+			AddError(L"Failed to load default Lua file from resources");
 			return AuCarExpErrorCode_UnknownError;
 		}
 		if (!LoadDataResource())
 		{
+			AddError(L"Failed to load default dataset from resources");
 			return AuCarExpErrorCode_UnknownError;
 		}
 		if (!LoadTranslationResource())
 		{
+			AddError(L"Failed to load default translations from resources");
 			return AuCarExpErrorCode_UnknownError;
 		}
 
@@ -142,7 +213,7 @@ AuCarExpErrorCode AuExpManager::Init(const AuCarExpCarData* carData)
 	{
 		if (!LoadLuaFiles(luaFileName, customFilePath))
 		{
-			MessageBoxManager::ShowMessageBox(L"Failed to load Lua file", L"Error");
+			AddError(L"Failed to load Lua file: " + luaFileName);
 			return AuCarExpErrorCode_UnknownError;
 		}
 	}
@@ -150,6 +221,7 @@ AuCarExpErrorCode AuExpManager::Init(const AuCarExpCarData* carData)
 	{
 		if (!LoadLuaResource())
 		{
+			AddError(L"Failed to load default Lua file from resources");
 			return AuCarExpErrorCode_UnknownError;
 		}
 	}
@@ -167,7 +239,7 @@ AuCarExpErrorCode AuExpManager::Init(const AuCarExpCarData* carData)
 	{
 		if(!LoadDataFiles(dataFileName, customFilePath))
 		{
-			MessageBoxManager::ShowMessageBox(L"Failed to load dataset file", L"Error");
+			AddError(L"Failed to load dataset file: " + dataFileName);
 			return AuCarExpErrorCode_UnknownError;
 		}
 	}
@@ -175,6 +247,7 @@ AuCarExpErrorCode AuExpManager::Init(const AuCarExpCarData* carData)
 	{
 		if (!LoadDataResource())
 		{
+			AddError(L"Failed to load default dataset from resources");
 			return AuCarExpErrorCode_UnknownError;
 		}
 	}
@@ -192,7 +265,7 @@ AuCarExpErrorCode AuExpManager::Init(const AuCarExpCarData* carData)
 	{
 		if(!LoadTranslationFiles(translationsFileName, customFilePath))
 		{
-			MessageBoxManager::ShowMessageBox(L"Failed to load translation file", L"Error");
+			AddError(L"Failed to load translation file: " + translationsFileName);
 			return AuCarExpErrorCode_UnknownError;
 		}
 	}
@@ -200,6 +273,7 @@ AuCarExpErrorCode AuExpManager::Init(const AuCarExpCarData* carData)
 	{
 		if (!LoadTranslationResource())
 		{
+			AddError(L"Failed to load default translations from resources");
 			return AuCarExpErrorCode_UnknownError;
 		}
 	}
@@ -460,20 +534,30 @@ bool AuExpManager::LoadDataEntryFromJSON(const std::string& entryKey, const json
 {
 	if (!entryValue.is_object()) // Verify inner object
 	{
+		AddError(L"Dataset entry '" + StringConverter::to_wstring(entryKey) + L"' is not a valid JSON object");
 		return false;
 	}
 
 	std::wstring luaName = StringConverter::to_wstring(entryKey);
 
+	// Validate Translation field
 	if (!(entryValue.contains("Translation") && entryValue["Translation"].is_string()))
 	{
+		AddError(L"Dataset entry '" + luaName + L"' missing required 'Translation' string field");
 		return false;
 	}
 	auto& translationValue = entryValue["Translation"].get<std::string>(); // Inner object search by key
 	std::wstring translation = StringConverter::to_wstring(translationValue);
+	if (translation.empty())
+	{
+		AddError(L"Dataset entry '" + luaName + L"' has an empty 'Translation' field");
+		return false;
+	}
 
+	// Validate DataType field
 	if (!(entryValue.contains("DataType") && entryValue["DataType"].is_string()))
 	{
+		AddError(L"Dataset entry '" + luaName + L"' missing required 'DataType' string field");
 		return false;
 	}
 	auto& dataTypeValue = entryValue["DataType"].get<std::string>(); // Inner object search by key
@@ -481,17 +565,39 @@ bool AuExpManager::LoadDataEntryFromJSON(const std::string& entryKey, const json
 	CSVDataType dataType = ParseDataType(dataTypeString);
 	if (dataType == CSVDataType::UNKNOWN)
 	{
-		Logger::GetLogger()->Log(L"[ExportManager] Encountered unknown CSV data type: " + dataTypeString);
+		AddError(L"Dataset entry '" + luaName + L"' has unknown data type '" + dataTypeString + L"'");
 		return false;
 	}
 
+	// Validate optional Precision field if present
+	if (entryValue.contains("Precision") && !entryValue["Precision"].is_number_integer())
+	{
+		AddError(L"Dataset entry '" + luaName + L"' has non-integer 'Precision' value");
+		return false;
+	}
+	int precision = -1; // default: use 6 decimal places
+	if (entryValue.contains("Precision") && entryValue["Precision"].is_number_integer())
+	{
+		precision = entryValue["Precision"].get<int>();
+		if (precision < 0 || precision > 20)
+		{
+			AddWarning(L"Dataset entry '" + luaName + L"' has out-of-range Precision value '" + std::to_wstring(precision) + L"' (valid: 0-20), ignoring");
+			precision = -1;
+		}
+	}
+
 	bool doNotTranslate = false;
-	if (entryValue.contains("DoNotTranslate") && entryValue["DoNotTranslate"].is_boolean())
+	if (entryValue.contains("DoNotTranslate") && !entryValue["DoNotTranslate"].is_boolean())
+	{
+		AddWarning(L"Dataset entry '" + luaName + L"' has non-boolean 'DoNotTranslate' value, ignoring");
+	}
+	else if (entryValue.contains("DoNotTranslate"))
 	{
 		doNotTranslate = entryValue["DoNotTranslate"].get<bool>();
 	}
 
 	m_LuaData.emplace_back(translation, luaName, dataType, doNotTranslate);
+	m_LuaData.back().Precision = precision;
 	return true;
 }
 
@@ -675,7 +781,7 @@ bool AuExpManager::LoadTranslationJSON(const json& jsonData)
 	return true;
 }
 
-void AuExpManager::EndExport() 
+void AuExpManager::EndExport()
 {
 	m_IsExportInProcess = true;
 
@@ -688,21 +794,58 @@ void AuExpManager::EndExport()
 
 void AuExpManager::ExportInternal()
 {
-			m_LuaFiles.clear();
+	m_LuaFiles.clear();
 
-	BuildSingleCSV();
+	BuildSingleFile();
 
 	ExportPrefs::TryWriteToFile(m_CarData, m_Locale);
 	ExportCustomParamsManager::TrySaveParamsGroup(m_ExportCustomParamsGroup, APPDATA_EXPORTER_PREFS_DIR);
+
+	// Record export in manifest
+	ExportManifestEntry manifestEntry;
+	manifestEntry.CarName = GetCarName();
+	manifestEntry.FilePath = m_ExportDirectory + L"\\" + m_FileName + L"." + m_OutputFormat;
+	manifestEntry.ExporterVersion = std::to_wstring(BUILD_DATE_INT);
+	manifestEntry.Locale = m_Locale;
+	manifestEntry.OutputFormat = m_OutputFormat;
+
+	// Generate ISO 8601 timestamp
+	time_t rawTime = time(nullptr);
+	std::tm tm;
+	localtime_s(&tm, &rawTime);
+	wchar_t timestamp[64];
+	wcsftime(timestamp, 64, L"%Y-%m-%dT%H:%M:%S", &tm);
+	manifestEntry.Timestamp = timestamp;
+
+	ExportManifest::AddEntry(manifestEntry);
+
+	ReportErrors();
+
+	if (m_AutoOpenFolder)
+	{
+		ShellExecuteW(nullptr, L"open", m_ExportDirectory.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+	}
 }
 
 
-void AuExpManager::BuildSingleCSV()
+void AuExpManager::BuildSingleFile()
 {
-	CSVManager csvManager(m_ExportDirectory + L"\\" + m_FileName + L".csv", m_Delimiter, m_RequireSameCSVHeader);
-
-	//csvManager.BindData(&m_LuaData);
-	csvManager.Save(m_LuaData);
+	if (m_OutputFormat == L"json")
+	{
+		JsonManager jsonManager(m_ExportDirectory + L"\\" + m_FileName + L".json", true);
+		jsonManager.Save(m_LuaData);
+	}
+	else if (m_OutputFormat == L"xml")
+	{
+		XmlManager xmlManager(m_ExportDirectory + L"\\" + m_FileName + L".xml", true);
+		xmlManager.Save(m_LuaData);
+	}
+	else
+	{
+		// Default: CSV
+		CSVManager csvManager(m_ExportDirectory + L"\\" + m_FileName + L".csv", m_Delimiter, m_RequireSameCSVHeader);
+		csvManager.Save(m_LuaData);
+	}
 }
 
 
@@ -850,3 +993,6 @@ void AuExpManager::GetTranslation(std::wstring* ret)
 
 	*ret = m_Translations[*ret];
 }
+
+
+

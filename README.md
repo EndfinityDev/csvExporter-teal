@@ -1,7 +1,7 @@
 # CSVExporter Teal
 
 An exporter plugin for [Automation: The Car Company Tycoon Game](https://automationgame.com/)
-that exports car data to CSV files for use in spreadsheets, analysis tools, and other
+that exports car data to CSV, JSON, or XML files for use in spreadsheets, analysis tools, and other
 external workflows.
 
 This is a vibecoded version of [CSVExporter 2](https://github.com/EndfinityDev/csvExporter),
@@ -11,11 +11,19 @@ which itself is a heavily reworked edition of the original [Exporter SDK](https:
 
 ## Features
 
-- Export any car's data to CSV files
+- Export any car's data to CSV, JSON, or XML files
 - Combine multiple cars into a single file by reusing the same file name
 - Fully customizable via Lua scripts, dataset definitions, and translation files
 - Locale-aware formatting (e.g. export decimal numbers with comma separators)
 - Custom export parameters that can optionally fetch values from the internet
+- Multiple output formats: CSV (with RFC 4180 quoting), JSON, and XML
+- Configurable number precision per column in dataset definitions
+- New data types: INTEGER, BOOL, DATETIME for better type fidelity
+- Auto-open export folder after successful export
+- UI localization support (English, German, French, Russian, Chinese)
+- Configurable preview image settings (resolution, FOV, camera position)
+- Automatic log rotation to prevent excessive disk usage
+- Export history tracking with manifest file
 
 ---
 
@@ -50,17 +58,44 @@ Example user files are extracted to:
 | Parameter | Description |
 |-----------|-------------|
 | **Car Name** | The name of the car displayed in its row in the CSV file. |
-| **File Name** | The name of the CSV file the data is exported to. Reuse the same name across multiple cars to export them into one file. |
+| **File Name** | The name of the output file the data is exported to. Reuse the same name across multiple cars to export them into one file. |
 | **CSV Delimiter** | The character(s) used to separate columns of data in the CSV file. |
+| **Output Format** | The output file format: `csv`, `json`, or `xml`. Defaults to `csv`. |
 | **Lua File** | The name of the Lua code file in the user data folder, executed during export. `.lua` extension is added automatically if omitted. Leave blank to use the default. Multiple names can be given, separated by commas, loaded in order. `*` injects the default file into the order. |
 | **Dataset File** | The name of the dataset JSON file that pairs Lua data to CSV columns. `.json` extension added automatically. Leave blank for default. Multiple names comma-separated, loaded in order. `*` injects the default. |
 | **Translations File** | The name of the translations JSON file used to convert internal Automation strings into readable versions. `.json` extension added automatically. Leave blank for default. Multiple names comma-separated, loaded in order. `*` injects the default. |
 | **Locale** | The system locale used for data and text formatting (e.g. `en-US`, `en-GB`, `ru-RU`). Useful for exporting floating-point numbers with a comma decimal separator when paired with a custom delimiter (`;` recommended). |
 | **Require Same Header** | If checked, writing to an existing file with a mismatched header throws an error. Otherwise rows are written even if they don't match the header. |
+| **Auto-Open Export Folder** | If checked, automatically opens Windows Explorer at the export folder after a successful export. |
 
 Additional export parameters can be added with custom user files. These custom parameters
 can also fetch their values from the internet if configured to do so — see the example
 user files to learn how to set them up.
+
+### Dataset File Format
+
+The dataset JSON file defines which data columns appear in the export and how they are formatted.
+Each entry maps a Lua data key to a display header and data type:
+
+```json
+{
+    "TopSpeed": {"Translation": "Top Speed (km/h)", "DataType": "float", "unit": "KM/H"},
+    "GearCount": {"Translation": "Gear Count", "DataType": "integer"},
+    "HasABS": {"Translation": "Has ABS", "DataType": "boolean"},
+    "ModelYear": {"Translation": "Model Year", "DataType": "float", "Precision": 0}
+}
+```
+
+Supported fields per entry:
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `Translation` | Yes | The visible column header text. |
+| `DataType` | Yes | One of: `float`, `string`, `integer`, `boolean`, `datetime`, `exporter_version`, `car_name`. |
+| `Precision` | No | Decimal places for float values. `-1` or omitted = default 6 decimals. `0` = integer display. |
+| `DoNotTranslate` | No | If `true`, the Translation string is used as-is without lookup. |
+| `unit` | No | Metric unit label appended to the header. |
+| `unit_imperial` | No | Imperial unit label appended to the header. |
 
 ---
 
@@ -164,5 +199,3 @@ by Camshaft Software PTY LTD, licensed under [CC BY-SA 4.0](https://creativecomm
 The majority of this codebase has been rewritten or replaced.
 
 See [LICENSE](./LICENSE.txt) for the full license text.
-
-

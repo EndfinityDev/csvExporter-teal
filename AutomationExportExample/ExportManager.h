@@ -10,6 +10,7 @@
 #include "CSVManager.h"
 #include "ExportCustomParamsManager.h"
 #include "Logger.h"
+#include "ExportManifest.h"
 
 #include "nlohmann/json.hpp"
 using json = nlohmann::ordered_json;
@@ -25,12 +26,16 @@ enum ExporterStringData : unsigned int
 
 	ExporterStringData_Locale,
 
+	ExporterStringData_OutputFormat,
+
 	ExporterStringData_Count
 };
 
 enum ExporterBoolData : unsigned int
 {
 	ExporterBoolData_RequireSameHeader,
+
+	ExporterBoolData_AutoOpenFolder,
 
 	ExporterBoolData_Count
 };
@@ -45,6 +50,9 @@ public:
 	static void DestroyInstance() { delete s_Instance; s_Instance = nullptr; }
 	static const wchar_t* GetExportDirectory();
 
+
+	AuExpManager();
+	~AuExpManager() {}
 
 	AuCarExpErrorCode Init(const AuCarExpCarData* carData);
 
@@ -81,15 +89,12 @@ public:
 	static const std::wstring APPDATA_EXPORTER_PREFS_DIR;
 private:
 
-	AuExpManager();
-	~AuExpManager() {}
-
 	void ConfigureCustomParamData();
 	void BuildParamsLuaFile();
 
 	void ExportInternal();
 
-	void BuildSingleCSV();
+	void BuildSingleFile();
 
 	bool LoadLuaFiles(const std::wstring& fileNames, const std::wstring& path);
 	bool LoadLuaFile(const std::wstring& filename, const std::wstring& path);
@@ -138,4 +143,17 @@ private:
 	std::wstring m_Locale = L"";
 
 	const HMODULE m_Module;
+
+	// Error reporting
+	std::vector<std::wstring> m_Errors;
+	std::vector<std::wstring> m_Warnings;
+	void AddError(const std::wstring& msg);
+	void AddWarning(const std::wstring& msg);
+	void ReportErrors();
+
+	// Output format (CSV, JSON, XML)
+	std::wstring m_OutputFormat = L"csv";
+
+	// Auto-open folder after export
+	bool m_AutoOpenFolder = false;
 };

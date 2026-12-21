@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-CSVExporter Teal is a Windows-only DLL plugin for **Automation: The Car Company Tycoon Game** that exports car data to CSV files. It is a fork of [CSVExporter 2](https://github.com/EndfinityDev/csvExporter), which itself derives from Camshaft Software's [ExporterSDK](https://github.com/AutomationStaff/ExporterSDK).
+CSVExporter Teal is a Windows-only DLL plugin for **Automation: The Car Company Tycoon Game** that exports car data to CSV, JSON, or XML files. It is a fork of [CSVExporter 2](https://github.com/EndfinityDev/csvExporter), which itself derives from Camshaft Software's [ExporterSDK](https://github.com/AutomationStaff/ExporterSDK).
 
 The game loads the DLL at runtime via the `AuCarExportDLL` C interface defined in `Include/AuCarExportDLL.h`. There are two variants of this interface: one for the current game version ("Terso+") and one for the older "Al-Rilma" version, selected at compile time via the `CSVE_ALRILMA_BUILD` preprocessor define.
 
@@ -16,14 +16,19 @@ AutomationExportExample/         # Main DLL project (csvExporter_teal_x64.dll / 
   AutomationExportExample.vcxproj
   dllmain.cpp                    # Implements the AuCarExportDLL interface functions
   ExportManager.h/.cpp           # Core export logic (singleton AuExpManager)
-  CSVManager.h/.cpp              # CSV file writing (header matching, row output)
+  CSVManager.h/.cpp              # CSV file writing (header matching, row output, RFC 4180 quoting)
+  JsonManager.h/.cpp             # JSON file export manager
+  XmlManager.h/.cpp              # XML file export manager
   ExportCustomParams.h           # Custom string/bool param structs + prefs serialization
   ExportCustomParamsManager.h/.cpp  # Loads .ExportParams JSON files from user data dir
-  ExportPrefs.h                  # Loads/saves exporter preferences from AppData
-  Logger.h/.cpp                  # Simple file logger (singleton)
+  ExportPrefs.h                  # Loads/saves exporter preferences from AppData (versioned migration V0→V1→V2)
+  Logger.h/.cpp                  # File logger with rotation (singleton, 1MB limit, keeps 5 backups)
+  UiTranslations.h/.cpp          # UI localization system (embedded JSON, fallback chain)
+  ExportManifest.h/.cpp          # Export history tracking (last 100 exports in manifest.json)
+  PreviewSettings.h/.cpp         # Configurable preview camera/image settings
   LuaData.h/.cpp                 # Lua execution result container
-  LuaDataHeader.h/.cpp           # Lua header parsing
-  DataType.h/.cpp                # Data type enums and mapping tables
+  LuaDataHeader.h/.cpp           # Lua header parsing (includes per-column Precision field)
+  DataType.h/.cpp                # Data type enums and mapping tables (float, string, integer, boolean, datetime)
   HTTPManager.h/.cpp             # HTTPS requests (x64 only, uses OpenSSL)
   JSONFileManager.h/.cpp         # JSON file loading utilities
   VersionChecker.h/.cpp          # Checks GitHub for newer releases (x64 only)
@@ -31,7 +36,7 @@ AutomationExportExample/         # Main DLL project (csvExporter_teal_x64.dll / 
   Image.h/.cpp                   # Image processing for preview textures
   DDSHeader.h/.cpp               # DDS texture format handling
   FileUtils.h                    # File utility helpers
-  Resources/                     # Bundled default Lua/dataset/translation files
+  Resources/                     # Bundled default Lua/dataset/translation/UI-translation files
   csvExporter.rc                 # Win32 resource script
   stdafx.h/.cpp                  # Precompiled header
 Installer/                       # Installer EXE project (Installer_x64.exe / _x86.exe)
@@ -168,10 +173,35 @@ Users can define custom string/boolean export parameters via JSON files in `.Exp
 
 ### Logging
 
-`Logger` is a simple singleton that writes to a log file. Multiple log files are used:
-- `CSVExporterTeal.log` — main export log
+`Logger` is a singleton with automatic log rotation. The main log rotates at 1MB, keeping up to 5 backup files (`.log.1` through `.log.5`). PreInit and VersionCheck logs are excluded from rotation. Multiple log files are used:
+- `CSVExporterTeal.log` — main export log (with rotation)
 - `CSVExporterTeal-PreInit.log` — pre-initialization logging (UI parameter gathering)
 - `CSVExporterTeal-VersionCheck.log` — version check logging
+
+Log levels use `LoggerLevel` enum (`Debug`, `Info`, `Warning`, `Error`) — note these were renamed from `DEBUG`/`INFO`/`WARNING`/`ERROR` to avoid collisions with Windows API macros defined in `windows.h`.
+
+### Output Formats
+
+The exporter supports three output formats selected via the `OutputFormat` string parameter:
+- **CSV** — RFC 4180 compliant quoting for values containing commas, quotes, or newlines
+- **JSON** — Pretty-printed with 2-space indentation via `JsonManager`
+- **XML** — Proper XML declaration with `<car>` root element via `XmlManager`
+
+### Export Manifest
+
+`ExportManifest` records each export to `{AppData}\UserFiles\Exports\manifest.json`. Stores the last 100 exports with car name, file path, ISO 8601 timestamp, exporter version, locale, and output format.
+
+### Preview Settings
+
+`PreviewSettings` loads configurable preview image parameters from `{AppData}\.PreviewSettings.json`:
+- Width (default 500), Height (default 281), FOV (default 17.0)
+- CameraDistanceMultiplier (default 3.5), CameraHeightMultiplier (default 0.5)
+
+Settings are cached on first load but re-read each export for live updates.
+
+### UI Localization
+
+`UiTranslations` provides localized labels/tooltips for the plugin UI. Translations are loaded from an embedded JSON resource (`IDR_UI_TRANSLATIONS_FILE = 104`). Supports English, German, French, Russian, Chinese with fallback chain: requested language → English → default string.
 
 ---
 
@@ -186,6 +216,10 @@ The csvExporter project uses toolset v142 without `/std:c++17`. Do NOT use:
 - If-constexpr or other C++17 language features
 
 The Installer project uses v143 but should be kept consistent.
+
+### Windows API Macro Collisions
+
+`windows.h` (included via `stdafx.h`) defines macros like `ERROR`, `WARNING`, `min`, `max`, etc. Never use these as enum values, variable names, or identifiers in code that includes `stdafx.h`. For example, the logger enum uses `LoggerLevel::Error` not `LoggerLevel::ERROR`.
 
 ### Tab Indentation
 
@@ -206,7 +240,10 @@ Only the x64 DLL has full functionality.
 
 ### Precompiled Headers
 
-The csvExporter project uses precompiled headers (`stdafx.h`). New `.cpp` files must either use `#include "stdafx.h"` as their first include or be configured to skip PCH in the `.vcxproj`.
+The csvExporter project uses precompiled headers (`stdafx.h`). Rules:
+- All `.cpp` files must have `#include "stdafx.h"` as their **absolute first** include line
+- Header files (`.h`) included by those `.cpp` files must **NOT** re-include `stdafx.h` — this breaks the PCH mechanism
+- New `.cpp` files must either use `#include "stdafx.h"` as their first include or be configured to skip PCH in the `.vcxproj`
 
 ### Win32 vs x64 Platform Naming
 
@@ -223,13 +260,15 @@ These headers are shared with the game's source code. Changing them will break c
 ### Adding a New Source File
 
 1. Add the `.cpp` and `.h` files to `AutomationExportExample/`
-2. Add them to `AutomationExportExample.vcxproj` in the appropriate `<ItemGroup>`:
+2. The `.h` file must NOT include `stdafx.h` — only the `.cpp` file should
+3. The `.cpp` file must have `#include "stdafx.h"` as its first include line
+4. Add them to `AutomationExportExample.vcxproj` in the appropriate `<ItemGroup>`:
    ```xml
    <ClCompile Include="YourFile.cpp" />
    <ClInclude Include="YourFile.h" />
    ```
-3. If the `.cpp` doesn't need PCH, add a `<PrecompiledHeader>` override like `dllmain.cpp` has
-4. Rebuild all 4 release configurations to verify
+5. If the `.cpp` doesn't need PCH, add a `<PrecompiledHeader>` override like `dllmain.cpp` has
+6. Rebuild all 4 release configurations to verify
 
 ### Modifying the Plugin Interface Behavior
 

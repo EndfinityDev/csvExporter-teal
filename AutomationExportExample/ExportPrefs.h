@@ -5,7 +5,7 @@
 #include "ExportManager.h"
 #include "DirectoryManager.h"
 
-#define CSVE_EXP_PREFS_VERSION 1
+#define CSVE_EXP_PREFS_VERSION 2
 
 // One character can take up multiple "character slots"
 #define CSVE_PREFS_FILE_MAX_LENGTH 255 // 254 character slots + null terminator
@@ -17,6 +17,8 @@
 #define CSVE_PREFS_FILE_MAX_LENGTH_V0 25 // 24 character slots + null terminator
 #define CSVE_PREFS_LOCALE_MAX_LENGTH_V0 15 // 14 character slots + null terminator
 
+// V1 added RequireSameHeader (boolean)
+#define CSVE_EXP_PREFS_VERSION_V1 1
 struct ExportPrefs_V0
 {
 	uint8_t Version = CSVE_EXP_PREFS_VERSION_V0;
@@ -25,6 +27,18 @@ struct ExportPrefs_V0
 	wchar_t DataFile[CSVE_PREFS_FILE_MAX_LENGTH_V0] = L"";
 	wchar_t TranslationsFile[CSVE_PREFS_FILE_MAX_LENGTH_V0] = L"";
 	wchar_t Locale[CSVE_PREFS_LOCALE_MAX_LENGTH_V0] = L"";
+};
+
+// V1 added RequireSameHeader (boolean)
+struct ExportPrefs_V1
+{
+	uint8_t Version = CSVE_EXP_PREFS_VERSION_V1;
+	bool RequireSameHeader = false;
+	wchar_t Delimiter[CSVE_PREFS_DELIMITER_MAX_LENGTH] = L",";
+	wchar_t LuaFile[CSVE_PREFS_FILE_MAX_LENGTH] = L"";
+	wchar_t DataFile[CSVE_PREFS_FILE_MAX_LENGTH] = L"";
+	wchar_t TranslationsFile[CSVE_PREFS_FILE_MAX_LENGTH] = L"";
+	wchar_t Locale[CSVE_PREFS_LOCALE_MAX_LENGTH] = L"";
 };
 
 struct ExportPrefs
@@ -36,6 +50,8 @@ struct ExportPrefs
 	wchar_t DataFile[CSVE_PREFS_FILE_MAX_LENGTH] = L"";
 	wchar_t TranslationsFile[CSVE_PREFS_FILE_MAX_LENGTH] = L"";
 	wchar_t Locale[CSVE_PREFS_LOCALE_MAX_LENGTH] = L"";
+	wchar_t OutputFormat[16] = L"csv";
+	bool AutoOpenFolder = false;
 
 	static ExportPrefs LoadFromFile()
 	{
@@ -70,6 +86,12 @@ struct ExportPrefs
 					{
 						fread_s(&prefs, sizeof(prefs), prefsFileSize, 1, file);
 					}
+					else if (prefsFileVersion == CSVE_EXP_PREFS_VERSION_V1 && prefsFileSize == sizeof(ExportPrefs_V1))
+					{
+						ExportPrefs_V1 v1Prefs;
+						fread_s(&v1Prefs, sizeof(v1Prefs), prefsFileSize, 1, file);
+						prefs = FromLegacy_V1(v1Prefs);
+					}
 					else if (prefsFileVersion == CSVE_EXP_PREFS_VERSION_V0 && prefsFileSize == sizeof(ExportPrefs_V0))
 					{
 						ExportPrefs_V0 legacyPrefs;
@@ -85,10 +107,10 @@ struct ExportPrefs
 				{
 					Logger::GetLogger()->Log(L"[ExportPrefs] Encountered empty prefs file");
 				}
-				fclose(file);
-			}
+			fclose(file);
+		}
 			else
-			{
+		{
 				Logger::GetLogger()->Log(L"[ExportPrefs] Failed to open prefs file for reading");
 			}
 		}
@@ -96,7 +118,6 @@ struct ExportPrefs
 		{
 			Logger::GetLogger()->Log(L"[ExportPrefs] Failed to get application data directory");
 		}
-
 		return prefs;
 	}
 
@@ -133,6 +154,7 @@ struct ExportPrefs
 			ExportPrefs prefs;
 
 			prefs.RequireSameHeader = carData->GetBoolData(ExporterBoolData_RequireSameHeader)->Value;
+			prefs.AutoOpenFolder = carData->GetBoolData(ExporterBoolData_AutoOpenFolder)->Value;
 
 			const std::wstring& delimiter = carData->GetStringData(ExporterStringData_CSVDelimiter)->Value;
 			if (delimiter.size() < CSVE_PREFS_DELIMITER_MAX_LENGTH)
@@ -163,6 +185,12 @@ struct ExportPrefs
 				wcscpy_s(prefs.Locale, locale.c_str());
 			}
 
+			const std::wstring& outputFormat = carData->GetStringData(ExporterStringData_OutputFormat)->Value;
+			if (outputFormat.size() < 16)
+			{
+				wcscpy_s(prefs.OutputFormat, outputFormat.c_str());
+			}
+
 			fwrite(&prefs, sizeof(prefs), 1, file);
 			fclose(file);
 
@@ -183,7 +211,22 @@ struct ExportPrefs
 		wcscpy_s(prefs.DataFile, legacyPrefs.DataFile);
 		wcscpy_s(prefs.TranslationsFile, legacyPrefs.TranslationsFile);
 		wcscpy_s(prefs.Locale, legacyPrefs.Locale);
+		return prefs;
+	}
+
+	static ExportPrefs FromLegacy_V1(const ExportPrefs_V1& v1Prefs)
+	{
+		ExportPrefs prefs;
+		prefs.RequireSameHeader = v1Prefs.RequireSameHeader;
+		wcscpy_s(prefs.Delimiter, v1Prefs.Delimiter);
+		wcscpy_s(prefs.LuaFile, v1Prefs.LuaFile);
+		wcscpy_s(prefs.DataFile, v1Prefs.DataFile);
+		wcscpy_s(prefs.TranslationsFile, v1Prefs.TranslationsFile);
+		wcscpy_s(prefs.Locale, v1Prefs.Locale);
+		wcscpy_s(prefs.OutputFormat, L"csv");
+		prefs.AutoOpenFolder = false;
 
 		return prefs;
 	}
 };
+

@@ -1,9 +1,12 @@
 //{{NO_DEPENDENCIES}}
-// Microsoft Visual C++ generated include file.
-// Used by csvExporter.rc
+// Microsoft Visual C++ generated include file.
+
+// Used by csvExporter.rc
+
 #define IDR_LUA_FILE				101
 #define IDR_DATASET_FILE			102
 #define IDR_TRANSLATIONS_FILE		103
+#define IDR_UI_TRANSLATIONS_FILE	104
 
 // Next default values for new objects
 //
@@ -15,3 +18,4 @@
 #define _APS_NEXT_CONTROL_VALUE		1001
 #endif
 #endif
+

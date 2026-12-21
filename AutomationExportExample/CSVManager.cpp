@@ -6,6 +6,8 @@
 #include <codecvt>
 #undef _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
 
+#include <ctime>
+
 #include "BuildDate.h"
 #include "MessageBoxManager.h"
 #include "StringConverter.h"
@@ -69,7 +71,7 @@ void CSVManager::WriteData(std::wofstream& outputFile, std::vector<LuaDataHeader
 			{
 				m_ExportManager->GetTranslation(&string);
 			}
-			outputFile << string;
+			WriteQuotedValue(outputFile, string);
 		}
 			break;
 		case CSVDataType::FLOAT:
@@ -77,7 +79,10 @@ void CSVManager::WriteData(std::wofstream& outputFile, std::vector<LuaDataHeader
 			float num;
 			if (m_ExportManager->TryGetFloatData(data.HeaderName, &num))
 			{
-				outputFile << std::to_wstring(num);
+				wchar_t buf[64];
+				int precision = data.Precision >= 0 ? data.Precision : 6;
+				swprintf_s(buf, 64, L"%.*f", precision, num);
+				outputFile << buf;
 			}
 			else
 			{
@@ -86,7 +91,58 @@ void CSVManager::WriteData(std::wofstream& outputFile, std::vector<LuaDataHeader
 		}
 			break;
 		case CSVDataType::CAR_NAME:
-			outputFile << m_ExportManager->GetCarName();
+			WriteQuotedValue(outputFile, m_ExportManager->GetCarName());
+			break;
+		case CSVDataType::INTEGER:
+		{
+			float num;
+			if (m_ExportManager->TryGetFloatData(data.HeaderName, &num))
+			{
+				outputFile << static_cast<long long>(num);
+			}
+			else
+			{
+				outputFile << L"???";
+			}
+		}
+			break;
+		case CSVDataType::BOOL:
+		{
+			float num;
+			if (m_ExportManager->TryGetFloatData(data.HeaderName, &num))
+			{
+				outputFile << (num != 0.0f ? L"TRUE" : L"FALSE");
+			}
+			else
+			{
+				outputFile << L"???";
+			}
+		}
+			break;
+		case CSVDataType::DATETIME:
+		{
+			float num;
+			if (m_ExportManager->TryGetFloatData(data.HeaderName, &num))
+			{
+				time_t rawTime = static_cast<time_t>(num);
+				std::tm tm;
+				localtime_s(&tm, &rawTime);
+				wchar_t buf[64];
+				size_t len = wcsftime(buf, 64, L"%Y-%m-%dT%H:%M:%S", &tm);
+				if (len > 0)
+				{
+					outputFile << buf;
+				}
+				else
+				{
+					outputFile << L"???";
+				}
+			}
+			else
+			{
+				outputFile << L"???";
+			}
+		}
 			break;
 		case CSVDataType::EXPORTER_VERSION:
 			outputFile << BUILD_DATE_INT;
@@ -105,13 +161,13 @@ void CSVManager::Save(std::vector<LuaDataHeader>& luaDataHeaders) const
 	std::locale locale;
 	if (!localeName.empty())
 	{
-		try 
+		try
 		{
 			std::string localeNameA = StringConverter::to_utf8string(localeName);
 			std::locale baseLocale(localeNameA);
 			locale = std::locale(baseLocale, new std::codecvt_utf8_utf16<wchar_t>);
 		}
-		catch (const std::runtime_error&) 
+		catch (const std::runtime_error&)
 		{
 			Logger::GetLogger()->Log(L"[CSVManager] Failed to set CSV file locale. Using default");
 		}
@@ -138,7 +194,7 @@ void CSVManager::Save(std::vector<LuaDataHeader>& luaDataHeaders) const
 
 		WriteData(outputFile, luaDataHeaders);
 		outputFile.close();
-		
+
 	}
 	else if (att == FILE_ATTRIBUTE_DIRECTORY)
 	{
@@ -176,5 +232,33 @@ bool CSVManager::CheckSameHeader(const std::wstring& headerString) const
 
 	readFileStream.close();
 	return isSameHeader;
+}
+
+void CSVManager::WriteQuotedValue(std::wofstream& outputFile, const std::wstring& value) const
+{
+	bool needsQuoting = false;
+	for (wchar_t c : value)
+	{
+		if (c == L'"' || c == L'\n' || c == L'\r' ||
+			(m_Delimiter.length() > 0 && m_Delimiter.find(c) != std::wstring::npos))
+		{
+			needsQuoting = true;
+			break;
+		}
+	}
+	if (needsQuoting)
+	{
+		outputFile << L'"';
+		for (wchar_t c : value)
+		{
+			if (c == L'"') outputFile << L"\"\""; // escape double quotes by doubling them
+			else outputFile << c;
+		}
+		outputFile << L'"';
+	}
+	else
+	{
+		outputFile << value;
+	}
 }
 
