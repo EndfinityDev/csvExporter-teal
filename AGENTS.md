@@ -17,16 +17,16 @@ AutomationExportExample/         # Main DLL project (csvExporter_teal_x64.dll / 
   dllmain.cpp                    # Implements the AuCarExportDLL interface functions
   ExportManager.h/.cpp           # Core export logic (singleton AuExpManager)
   CSVManager.h/.cpp              # CSV file writing (header matching, row output, RFC 4180 quoting)
-  JsonManager.h/.cpp             # JSON file export manager
+  JsonManager.h/.cpp             # JSON file export manager (also provides SerializeLuaDataEntry)
+  JsonLinesManager.h/.cpp        # JSON Lines (.jsonl) file export manager
   XmlManager.h/.cpp              # XML file export manager
   ExportCustomParams.h           # Custom string/bool param structs + prefs serialization
   ExportCustomParamsManager.h/.cpp  # Loads .ExportParams JSON files from user data dir
-  ExportPrefs.h                  # Loads/saves exporter preferences from AppData (versioned migration V0→V1→V2)
+  ExportPrefs.h                  # Loads/saves exporter preferences from AppData (versioned migration V0→V1→V2→V3; V3 adds WriteUTF8BOM)
   Logger.h/.cpp                  # File logger with rotation (singleton, 1MB limit, keeps 5 backups)
   UiTranslations.h/.cpp          # UI localization system (embedded JSON, fallback chain)
   ExportManifest.h/.cpp          # Export history tracking (last 100 exports in manifest.json)
   PreviewSettings.h/.cpp         # Configurable preview camera/image settings
-  LuaData.h/.cpp                 # Lua execution result container
   LuaDataHeader.h/.cpp           # Lua header parsing (includes per-column Precision field)
   DataType.h/.cpp                # Data type enums and mapping tables (float, string, integer, boolean, datetime)
   HTTPManager.h/.cpp             # HTTPS requests (x64 only, uses OpenSSL)
@@ -182,30 +182,40 @@ Log levels use `LoggerLevel` enum (`Debug`, `Info`, `Warning`, `Error`) — note
 
 ### Output Formats
 
-The exporter supports three output formats selected via the `OutputFormat` string parameter:
+The exporter supports four output formats selected via the `OutputFormat` string parameter:
 - **CSV** — RFC 4180 compliant quoting for values containing commas, quotes, or newlines. Each export overwrites the file (or appends rows if "Require Same Header" is enabled).
 - **JSON** — Pretty-printed with 2-space indentation via `JsonManager`. Files are JSON **arrays** of car entries. When exporting to an existing file, new cars are appended as additional array elements rather than overwriting. Each car entry has `car_name`, `exporter_version`, `export_format`, and a `data` array of `{header, lua_name, value, type}` objects.
+- **JSONL** (JSON Lines) — One compact car entry per line via `JsonLinesManager`, same entry structure as JSON. Appends add a new line. The data-entry serializer is shared with `JsonManager` via the free function `SerializeLuaDataEntry()`.
 - **XML** — Proper XML declaration with `<cars>` root element via `XmlManager`. New files get a full `<?xml ...?><cars>...</cars>` wrapper. Existing files have new `<car>` elements inserted before the closing `</cars>` tag. Each `<car>` element has `name`, `exporter_version`, and `export_format` attributes, with child `<data key="..." type="...">` elements.
+
+**CSV/XML file encoding**: controlled by the `WriteUTF8BOM` boolean parameter (`ExporterBoolData_WriteUTF8BOM`, default on, prefs V3). When enabled, CSV and XML files are written as UTF-8 with BOM; when disabled, they keep the legacy UTF-16 LE encoding. JSON/JSONL are always UTF-8. Appending to an existing file always matches the existing file's encoding (detected via `FileUtils::FileStartsWithUtf8Bom`). The shared helpers live in `FileUtils.h` (`ReadTextFile`, `FileStartsWithUtf8Bom`, `WriteTextFile`).
 
 ### Multi-Car Append & Header Validation
 
-All three output formats support appending multiple cars to the same file. The `m_RequireSameCSVHeader` boolean (set from the game's "Require Same Header" checkbox) controls whether header validation is performed when writing to an existing file:
+All four output formats support appending multiple cars to the same file. The `m_RequireSameCSVHeader` boolean (set from the game's "Require Same Header" checkbox) controls whether header validation is performed when writing to an existing file:
 
 - **CSV**: Already had this behavior — validates that column headers match before appending rows.
 - **JSON**: `JsonManager::CheckSameHeader()` reads the existing JSON array, extracts `lua_name` fields from `existingArray[0]["data"]`, and compares against the current export's headers. Shows a `MessageBoxManager` error dialog on mismatch.
+- **JSONL**: `JsonLinesManager::CheckSameHeader()` parses the first line as JSON and compares its `data[].lua_name` sequence against the current export's headers. Shows a `MessageBoxManager` error dialog on mismatch.
 - **XML**: `XmlManager::CheckSameHeader()` parses `key="..."` attributes from the first `<car>` block's `<data>` elements using line-by-line parsing, and compares against the current export's headers. Shows a `MessageBoxManager` error dialog on mismatch.
 
-Both `JsonManager` and `XmlManager` receive the `requireSameHeader` flag via their constructors:
+`JsonManager`, `JsonLinesManager` and `XmlManager` receive the `requireSameHeader` flag via their constructors:
 ```cpp
 JsonManager(std::wstring filepath, bool prettyPrint, bool requireSameHeader);
+JsonLinesManager(std::wstring filepath, bool requireSameHeader);
 XmlManager(std::wstring filepath, bool prettyPrint, bool requireSameHeader);
 ```
 
 The wiring happens in `ExportManager::BuildSingleFile()`:
 ```cpp
 JsonManager jsonManager(..., true, m_RequireSameCSVHeader);
+JsonLinesManager jsonLinesManager(..., m_RequireSameCSVHeader);
 XmlManager xmlManager(..., true, m_RequireSameCSVHeader);
 ```
+
+### Filename Templates
+
+The File Name parameter supports placeholder templates, expanded in `AuExpManager::Init()` before illegal-character sanitization: `{car_name}`, `{date}` (YYYY-MM-DD), `{time}` (HH-MM-SS) and `{datetime}` (date + space + time). Expansion uses `StringUtils::ReplaceAll` (Shared/StringUtils.h).
 
 ### Export Manifest
 
