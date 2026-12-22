@@ -1,6 +1,5 @@
 #pragma once
 
-#include "stdafx.h"
 #include <vector>
 #include <string>
 
@@ -20,8 +19,6 @@ struct ExportManifestEntry {
 class ExportManifest {
 public:
 	static void AddEntry(const ExportManifestEntry& entry);
-	static std::vector<ExportManifestEntry> LoadAll();
-	static void Clear();
 
 private:
 	static std::wstring GetManifestPath();

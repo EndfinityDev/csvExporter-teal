@@ -9,7 +9,6 @@
     <ClCompile Include="CSVManager.cpp" />
     <ClCompile Include="dllmain.cpp" />
     <ClCompile Include="ExportManager.cpp" />
-    <ClCompile Include="LuaData.cpp" />
     <ClCompile Include="stdafx.cpp" />
     <ClCompile Include="JSONFileManager.cpp" />
     <ClCompile Include="HTTPManager.cpp" />
@@ -25,7 +24,6 @@
     <ClInclude Include="ExportManager.h" />
     <ClInclude Include="Image.h" />
     <ClInclude Include="LuaDataHeader.h" />
-    <ClInclude Include="LuaData.h" />
     <ClInclude Include="resource2.h" />
     <ClInclude Include="stdafx.h" />
     <ClInclude Include="targetver.h" />

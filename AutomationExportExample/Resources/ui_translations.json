@@ -2,7 +2,7 @@
   "en": {
     "plugin_name": "CSVExporter Teal",
     "file_name": "File Name",
-    "file_name_tooltip": "The .csv/.json/.xml file the data will be put into",
+    "file_name_tooltip": "The .csv/.json/.jsonl/.xml file the data will be put into. Supports the templates {car_name}, {date}, {time} and {datetime}",
     "csv_delimiter": "CSV Delimiter",
     "csv_delimiter_tooltip": "The character(s) to use as the delimiter for columns of data",
     "lua_file": "Lua File",
@@ -14,16 +14,18 @@
     "locale": "Locale",
     "locale_tooltip": "The system locale to use for data and text formatting. Can be used along with a custom delimiter to export decimal point numbers with commas as delimiters. Examples: en-US, en-GB, ru-RU",
     "output_format": "Output Format",
-    "output_format_tooltip": "The output file format: csv, json, or xml",
+    "output_format_tooltip": "The output file format: csv, json, jsonl, or xml",
     "require_same_header": "Require Same Header",
     "require_same_header_tooltip": "If checked, when writing to an existing file with a mismatched header the exporter will show an error and skip writing. Otherwise it will append the data even if the headers don't match",
     "auto_open_folder": "Auto-Open Export Folder",
-    "auto_open_folder_tooltip": "If checked, automatically opens the Windows Explorer at the export folder after a successful export"
+    "auto_open_folder_tooltip": "If checked, automatically opens the Windows Explorer at the export folder after a successful export",
+    "write_utf8_bom": "Write CSV/XML as UTF-8 with BOM",
+    "write_utf8_bom_tooltip": "If checked, CSV and XML output files are written as UTF-8 (with BOM) instead of UTF-16 LE. UTF-8 with BOM is compatible with Excel, pandas and most other tools"
   },
   "de": {
     "plugin_name": "CSVExporter Teal",
     "file_name": "Dateiname",
-    "file_name_tooltip": "Die .csv/.json/.xml-Datei, in die die Daten geschrieben werden",
+    "file_name_tooltip": "Die .csv/.json/.jsonl/.xml-Datei, in die die Daten geschrieben werden. Unterstützt die Vorlagen {car_name}, {date}, {time} und {datetime}",
     "csv_delimiter": "CSV-Trennzeichen",
     "csv_delimiter_tooltip": "Das Zeichen (die Zeichen), das/die als Trennzeichen für Datenkolonnen verwendet wird",
     "lua_file": "Lua-Datei",
@@ -35,16 +37,18 @@
     "locale": "Lokalisierung",
     "locale_tooltip": "Das Systemgebietsschema für die Daten- und Textformatierung. Beispiele: en-US, en-GB, de-DE",
     "output_format": "Ausgabeformat",
-    "output_format_tooltip": "Das Ausgabedateiformat: csv, json oder xml",
+    "output_format_tooltip": "Das Ausgabedateiformat: csv, json, jsonl oder xml",
     "require_same_header": "Gleichen Header verlangen",
     "require_same_header_tooltip": "Wenn aktiviert, wirft der Exporteur einen Fehler, wenn der Header einer bestehenden Datei nicht übereinstimmt.",
     "auto_open_folder": "Exportordner automatisch öffnen",
-    "auto_open_folder_tooltip": "Wenn aktiviert, wird der Windows Explorer nach erfolgreichem Export im Exportordner geöffnet."
+    "auto_open_folder_tooltip": "Wenn aktiviert, wird der Windows Explorer nach erfolgreichem Export im Exportordner geöffnet.",
+    "write_utf8_bom": "CSV/XML als UTF-8 mit BOM schreiben",
+    "write_utf8_bom_tooltip": "Wenn aktiviert, werden CSV- und XML-Dateien als UTF-8 (mit BOM) anstelle von UTF-16 LE geschrieben. UTF-8 mit BOM ist mit Excel, pandas und den meisten anderen Tools kompatibel"
   },
   "fr": {
     "plugin_name": "CSVExporter Teal",
     "file_name": "Nom du fichier",
-    "file_name_tooltip": "Le fichier .csv/.json/.xml dans lequel les données seront enregistrées",
+    "file_name_tooltip": "Le fichier .csv/.json/.jsonl/.xml dans lequel les données seront enregistrées. Prend en charge les modèles {car_name}, {date}, {time} et {datetime}",
     "csv_delimiter": "Délimiteur CSV",
     "csv_delimiter_tooltip": "Le(s) caractère(s) à utiliser comme délimiteur pour les colonnes de données",
     "lua_file": "Fichier Lua",
@@ -56,16 +60,18 @@
     "locale": "Paramètre régional",
     "locale_tooltip": "Le paramètre régional système à utiliser pour le formatage des données et du texte. Exemples : en-US, en-GB, fr-FR",
     "output_format": "Format de sortie",
-    "output_format_tooltip": "Le format de fichier de sortie : csv, json ou xml",
+    "output_format_tooltip": "Le format de fichier de sortie : csv, json, jsonl ou xml",
     "require_same_header": "Exiger le même en-tête",
     "require_same_header_tooltip": "Si coché, l'exportateur génère une erreur lors de l'écriture dans un fichier existant dont l'en-tête ne correspond pas.",
     "auto_open_folder": "Ouvrir automatiquement le dossier d'export",
-    "auto_open_folder_tooltip": "Si coché, ouvre l'Explorateur Windows dans le dossier d'export après un export réussi."
+    "auto_open_folder_tooltip": "Si coché, ouvre l'Explorateur Windows dans le dossier d'export après un export réussi.",
+    "write_utf8_bom": "Écrire CSV/XML en UTF-8 avec BOM",
+    "write_utf8_bom_tooltip": "Si coché, les fichiers CSV et XML sont écrits en UTF-8 (avec BOM) au lieu de UTF-16 LE. UTF-8 avec BOM est compatible avec Excel, pandas et la plupart des autres outils"
   },
   "ru": {
     "plugin_name": "CSVExporter Teal",
     "file_name": "Имя файла",
-    "file_name_tooltip": "Файл .csv/.json/.xml, в который будут записаны данные",
+    "file_name_tooltip": "Файл .csv/.json/.jsonl/.xml, в который будут записаны данные. Поддерживаются шаблоны {car_name}, {date}, {time} и {datetime}",
     "csv_delimiter": "Разделитель CSV",
     "csv_delimiter_tooltip": "Символ(ы), используемые в качестве разделителя столбцов данных",
     "lua_file": "Файл Lua",
@@ -77,16 +83,18 @@
     "locale": "Язык и регион",
     "locale_tooltip": "Системная локаль для форматирования данных и текста. Примеры: en-US, en-GB, ru-RU",
     "output_format": "Формат вывода",
-    "output_format_tooltip": "Формат выходного файла: csv, json или xml",
+    "output_format_tooltip": "Формат выходного файла: csv, json, jsonl или xml",
     "require_same_header": "Требовать совпадение заголовка",
     "require_same_header_tooltip": "Если отмечено, при записи в существующий файл с несовпадающим заголовком будет выдана ошибка.",
     "auto_open_folder": "Автооткрытие папки экспорта",
-    "auto_open_folder_tooltip": "Если отмечено, автоматически открывает проводник Windows в папке экспорта после успешного экспорта."
+    "auto_open_folder_tooltip": "Если отмечено, автоматически открывает проводник Windows в папке экспорта после успешного экспорта.",
+    "write_utf8_bom": "Запись CSV/XML в UTF-8 с BOM",
+    "write_utf8_bom_tooltip": "Если отмечено, файлы CSV и XML записываются в UTF-8 (с BOM) вместо UTF-16 LE. UTF-8 с BOM совместим с Excel, pandas и большинством других инструментов"
   },
   "zh": {
     "plugin_name": "CSVExporter Teal",
     "file_name": "文件名",
-    "file_name_tooltip": "数据将被写入的 .csv/.json/.xml 文件",
+    "file_name_tooltip": "数据将被写入的 .csv/.json/.jsonl/.xml 文件。支持模板 {car_name}、{date}、{time} 和 {datetime}",
     "csv_delimiter": "CSV 分隔符",
     "csv_delimiter_tooltip": "用作数据列分隔符的字符",
     "lua_file": "Lua 文件",
@@ -98,10 +106,12 @@
     "locale": "区域设置",
     "locale_tooltip": "用于数据和文本格式化的系统区域设置。示例：en-US、en-GB、zh-CN",
     "output_format": "输出格式",
-    "output_format_tooltip": "输出文件格式：csv、json 或 xml",
+    "output_format_tooltip": "输出文件格式：csv、json、jsonl 或 xml",
     "require_same_header": "要求相同标题",
     "require_same_header_tooltip": "如果勾选，当写入与现有文件标题不匹配时，导出器将报错。",
     "auto_open_folder": "自动打开导出文件夹",
-    "auto_open_folder_tooltip": "如果勾选，成功导出后自动在资源管理器中打开导出文件夹。"
+    "auto_open_folder_tooltip": "如果勾选，成功导出后自动在资源管理器中打开导出文件夹。",
+    "write_utf8_bom": "以 UTF-8（含 BOM）写入 CSV/XML",
+    "write_utf8_bom_tooltip": "如果勾选，CSV 和 XML 输出文件将以 UTF-8（含 BOM）而非 UTF-16 LE 写入。UTF-8（含 BOM）与 Excel、pandas 及大多数其他工具兼容"
   }
 }

@@ -11,6 +11,12 @@
 #include "nlohmann/json.hpp"
 using json = nlohmann::ordered_json;
 
+class AuExpManager;
+
+// Serialize a single Lua data entry to a JSON object.
+// Shared by JsonManager and JsonLinesManager.
+json SerializeLuaDataEntry(AuExpManager* exportManager, const LuaDataHeader& data);
+
 class JsonManager
 {
 public:
@@ -20,12 +26,12 @@ public:
 	void Save(const std::vector<LuaDataHeader>& luaDataHeaders) const;
 
 private:
+	json SerializeHeader(const LuaDataHeader& data) const { return SerializeLuaDataEntry(m_ExportManager, data); }
+	std::wstring BuildHeaderKeyString(const std::vector<LuaDataHeader>& luaDataHeaders) const;
+	bool CheckSameHeader(const std::wstring& headerKeyString) const;
+
 	std::wstring m_FilePath;
 	bool m_PrettyPrint;
 	bool m_RequireSameHeader;
 	AuExpManager* m_ExportManager;
-
-	json SerializeHeader(const LuaDataHeader& data) const;
-	std::wstring BuildHeaderKeyString(const std::vector<LuaDataHeader>& luaDataHeaders) const;
-	bool CheckSameHeader(const std::wstring& headerKeyString) const;
 };

@@ -9,8 +9,6 @@
 
 #ifdef _WIN32
 #include <io.h>
-#define fileno _fileno
-//#define commit _commit
 #else
 #include <unistd.h>
 #define commit fsync
@@ -80,7 +78,7 @@ private:
         errno_t err = _wfopen_s(&m_File, filePath.c_str(), fileMode);
         if (!err && m_File) {
             std::setvbuf(m_File, nullptr, _IONBF, 0);
-            m_FD = fileno(m_File);
+            m_FD = _fileno(m_File);
         }
 
         // Perform log rotation on creation
@@ -123,8 +121,6 @@ private:
         std::fwprintf(m_File, L"[%s] [%s] ", timestamp, levelStr);
         std::fputws(message.c_str(), m_File);
         std::fputws(L"\n", m_File);
-
-        //commit(m_FD);
     }
 
     void RotateLog()

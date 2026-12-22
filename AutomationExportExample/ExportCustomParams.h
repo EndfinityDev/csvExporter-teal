@@ -170,7 +170,7 @@ struct ExportCustomStringParamPrefs
                 if (!DirectoryManager::TryCreateDirectoryRecursive(prefsDir))
                 {
                     Logger::GetLogger()->Log(L"[ExportCustomParams] Failed to create export prefs directory");
-                                        return false;
+                    return false;
                 }
             }
             else
@@ -372,7 +372,7 @@ struct ExportCustomBoolParamPrefs
                 if (!DirectoryManager::TryCreateDirectoryRecursive(prefsDir))
                 {
                     Logger::GetLogger()->Log(L"[ExportCustomParams] Failed to create export prefs directory");
-                                        return false;
+                    return false;
                 }
             }
             else

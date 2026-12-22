@@ -6,7 +6,7 @@
 #pragma once
 
 #include "csvExporter.h"
-#include "LuaData.h"
+#include "LuaDataHeader.h"
 #include "CSVManager.h"
 #include "ExportCustomParamsManager.h"
 #include "Logger.h"
@@ -37,6 +37,8 @@ enum ExporterBoolData : unsigned int
 
 	ExporterBoolData_AutoOpenFolder,
 
+	ExporterBoolData_WriteUTF8BOM,
+
 	ExporterBoolData_Count
 };
 
@@ -64,8 +66,6 @@ public:
 	void SaveImages();
 	void EndExport();
 
-	void SaveMesh(const AuCarExpMesh* mesh, const wchar_t* name);
-
 	const wchar_t* GetCarExportDirectory() const { return m_ExportDirectory.c_str(); }
 
 	void GetTranslation(std::wstring* ret);
@@ -79,7 +79,7 @@ public:
 
 	const wchar_t* GetCarName() const { return m_CarData->GetCarName(); }
 
-	inline unsigned int GetLuaFileCount() const { return m_LuaFiles.size(); }
+	inline unsigned int GetLuaFileCount() const { return static_cast<unsigned int>(m_LuaFiles.size()); }
 	inline unsigned int GetLuaFileLength(const unsigned int fileID) const { return static_cast<unsigned int>(m_LuaFiles[fileID].size()); }
 	inline const std::string& GetLuaFile(const unsigned int fileID) const { return m_LuaFiles[fileID]; }
 
@@ -127,18 +127,15 @@ private:
 
 	std::unordered_map<std::wstring, float> m_LuaFloatData;
 	std::unordered_map<std::wstring, std::wstring> m_LuaStringData;
-	std::unordered_map<std::wstring, AuCarLuaDataFile> m_LuaFDataFiles;
 
 	std::vector<LuaDataHeader> m_LuaData;
 	std::unordered_map<std::wstring, std::wstring> m_Translations;
 
-		std::wstring m_FileName = L"";
+	std::wstring m_FileName = L"";
 	std::wstring m_Delimiter = L"";
 	bool m_RequireSameCSVHeader = false;
 
 	std::vector<std::string> m_LuaFiles;
-
-	bool m_LuaDataAdded = false;
 
 	std::wstring m_Locale = L"";
 
@@ -151,12 +148,17 @@ private:
 	void AddWarning(const std::wstring& msg);
 	void ReportErrors();
 
-		// Output format (CSV, JSON, XML)
+	// Output format (CSV, JSON, JSONL, XML)
 	std::wstring m_OutputFormat = L"csv";
 
 	// Auto-open folder after export
 	bool m_AutoOpenFolder = false;
 
+	// Write CSV/XML output as UTF-8 with BOM instead of UTF-16 LE
+	bool m_WriteUTF8BOM = true;
+
 public:
 	bool GetRequireSameHeader() const { return m_RequireSameCSVHeader; }
+	void SetWriteUTF8BOM(bool value) { m_WriteUTF8BOM = value; }
+	bool GetWriteUTF8BOM() const { return m_WriteUTF8BOM; }
 };

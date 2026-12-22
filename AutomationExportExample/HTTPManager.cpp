@@ -4,6 +4,17 @@
 
 std::string HTTPManager::Get(const std::string& urlHost, const std::string urlPath, const httplib::Params& params, bool includeAPIKey, bool allowAnyStatus, int* outStatus)
 {
+	// The logger may not be initialized (e.g. when called outside an export),
+	// so guard every log call against a null logger
+	auto log = [](const std::wstring& message)
+	{
+		Logger* logger = Logger::GetLogger();
+		if (logger)
+		{
+			logger->Log(message);
+		}
+	};
+
 	try
 	{
 		httplib::Client client(urlHost);
@@ -37,25 +48,25 @@ std::string HTTPManager::Get(const std::string& urlHost, const std::string urlPa
 			}
 			else
 			{
-				Logger::GetLogger()->Log(L"[HTTPManager] Request failed: " + StringConverter::to_wstring(urlHost + urlPath));
-				Logger::GetLogger()->Log(L"Status: " + std::to_wstring(result->status));
-				Logger::GetLogger()->Log(StringConverter::to_wstring(result->body));
+				log(L"[HTTPManager] Request failed: " + StringConverter::to_wstring(urlHost + urlPath));
+				log(L"Status: " + std::to_wstring(result->status));
+				log(StringConverter::to_wstring(result->body));
 			}
 		}
 		else
 		{
-			Logger::GetLogger()->Log(L"[HTTPManager] Request connection failed: " + StringConverter::to_wstring(urlHost + urlPath));
+			log(L"[HTTPManager] Request connection failed: " + StringConverter::to_wstring(urlHost + urlPath));
 		}
 	}
 	catch (const std::exception& e)
 	{
-		Logger::GetLogger()->Log(L"[HTTPManager] Request failed: " + StringConverter::to_wstring(urlHost + urlPath));
-		Logger::GetLogger()->Log(StringConverter::to_wstring(e.what()));
+		log(L"[HTTPManager] Request failed: " + StringConverter::to_wstring(urlHost + urlPath));
+		log(StringConverter::to_wstring(e.what()));
 	}
 	catch (...)
 	{
-		Logger::GetLogger()->Log(L"[HTTPManager] Request failed: " + StringConverter::to_wstring(urlHost + urlPath));
-		Logger::GetLogger()->Log(L"Unknown error");
+		log(L"[HTTPManager] Request failed: " + StringConverter::to_wstring(urlHost + urlPath));
+		log(L"Unknown error");
 	}
 	return "";
 }

@@ -215,7 +215,6 @@
     <ClInclude Include="JSONFileManager.h" />
     <ClInclude Include="Logger.h" />
     <ClInclude Include="LuaDataHeader.h" />
-    <ClInclude Include="LuaData.h" />
     <ClInclude Include="MessageBoxManager.h" />
     <ClInclude Include="resource2.h" />
     <ClInclude Include="stdafx.h" />
@@ -224,6 +223,7 @@
     <ClInclude Include="targetver.h" />
     <ClInclude Include="VersionChecker.h" />
     <ClInclude Include="JsonManager.h" />
+    <ClInclude Include="JsonLinesManager.h" />
     <ClInclude Include="XmlManager.h" />
     <ClInclude Include="UiTranslations.h" />
     <ClInclude Include="ExportManifest.h" />
@@ -255,7 +255,6 @@
       </PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="ExportManager.cpp" />
-    <ClCompile Include="LuaData.cpp" />
     <ClCompile Include="stdafx.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug_AlRilma|x64'">Create</PrecompiledHeader>
@@ -264,6 +263,7 @@
     </ClCompile>
     <ClCompile Include="VersionChecker.cpp" />
     <ClCompile Include="JsonManager.cpp" />
+    <ClCompile Include="JsonLinesManager.cpp" />
     <ClCompile Include="XmlManager.cpp" />
     <ClCompile Include="UiTranslations.cpp" />
     <ClCompile Include="ExportManifest.cpp" />

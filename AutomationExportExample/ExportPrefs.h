@@ -5,7 +5,7 @@
 #include "ExportManager.h"
 #include "DirectoryManager.h"
 
-#define CSVE_EXP_PREFS_VERSION 2
+#define CSVE_EXP_PREFS_VERSION 3
 
 // One character can take up multiple "character slots"
 #define CSVE_PREFS_FILE_MAX_LENGTH 255 // 254 character slots + null terminator
@@ -41,6 +41,21 @@ struct ExportPrefs_V1
 	wchar_t Locale[CSVE_PREFS_LOCALE_MAX_LENGTH] = L"";
 };
 
+// V2 added OutputFormat (string) and AutoOpenFolder (boolean)
+struct ExportPrefs_V2
+{
+	uint8_t Version = 2;
+	bool RequireSameHeader = false;
+	wchar_t Delimiter[CSVE_PREFS_DELIMITER_MAX_LENGTH] = L",";
+	wchar_t LuaFile[CSVE_PREFS_FILE_MAX_LENGTH] = L"";
+	wchar_t DataFile[CSVE_PREFS_FILE_MAX_LENGTH] = L"";
+	wchar_t TranslationsFile[CSVE_PREFS_FILE_MAX_LENGTH] = L"";
+	wchar_t Locale[CSVE_PREFS_LOCALE_MAX_LENGTH] = L"";
+	wchar_t OutputFormat[16] = L"csv";
+	bool AutoOpenFolder = false;
+};
+
+// V3 added WriteUTF8BOM (boolean)
 struct ExportPrefs
 {
 	uint8_t Version = CSVE_EXP_PREFS_VERSION;
@@ -52,6 +67,7 @@ struct ExportPrefs
 	wchar_t Locale[CSVE_PREFS_LOCALE_MAX_LENGTH] = L"";
 	wchar_t OutputFormat[16] = L"csv";
 	bool AutoOpenFolder = false;
+	bool WriteUTF8BOM = true;
 
 	static ExportPrefs LoadFromFile()
 	{
@@ -86,6 +102,12 @@ struct ExportPrefs
 					{
 						fread_s(&prefs, sizeof(prefs), prefsFileSize, 1, file);
 					}
+					else if (prefsFileVersion == 2 && prefsFileSize == sizeof(ExportPrefs_V2))
+					{
+						ExportPrefs_V2 v2Prefs;
+						fread_s(&v2Prefs, sizeof(v2Prefs), prefsFileSize, 1, file);
+						prefs = FromLegacy_V2(v2Prefs);
+					}
 					else if (prefsFileVersion == CSVE_EXP_PREFS_VERSION_V1 && prefsFileSize == sizeof(ExportPrefs_V1))
 					{
 						ExportPrefs_V1 v1Prefs;
@@ -107,10 +129,10 @@ struct ExportPrefs
 				{
 					Logger::GetLogger()->Log(L"[ExportPrefs] Encountered empty prefs file");
 				}
-			fclose(file);
-		}
+				fclose(file);
+			}
 			else
-		{
+			{
 				Logger::GetLogger()->Log(L"[ExportPrefs] Failed to open prefs file for reading");
 			}
 		}
@@ -155,6 +177,7 @@ struct ExportPrefs
 
 			prefs.RequireSameHeader = carData->GetBoolData(ExporterBoolData_RequireSameHeader)->Value;
 			prefs.AutoOpenFolder = carData->GetBoolData(ExporterBoolData_AutoOpenFolder)->Value;
+			prefs.WriteUTF8BOM = carData->GetBoolData(ExporterBoolData_WriteUTF8BOM)->Value;
 
 			const std::wstring& delimiter = carData->GetStringData(ExporterStringData_CSVDelimiter)->Value;
 			if (delimiter.size() < CSVE_PREFS_DELIMITER_MAX_LENGTH)
@@ -225,6 +248,22 @@ struct ExportPrefs
 		wcscpy_s(prefs.Locale, v1Prefs.Locale);
 		wcscpy_s(prefs.OutputFormat, L"csv");
 		prefs.AutoOpenFolder = false;
+
+		return prefs;
+	}
+
+	static ExportPrefs FromLegacy_V2(const ExportPrefs_V2& v2Prefs)
+	{
+		ExportPrefs prefs;
+		prefs.RequireSameHeader = v2Prefs.RequireSameHeader;
+		wcscpy_s(prefs.Delimiter, v2Prefs.Delimiter);
+		wcscpy_s(prefs.LuaFile, v2Prefs.LuaFile);
+		wcscpy_s(prefs.DataFile, v2Prefs.DataFile);
+		wcscpy_s(prefs.TranslationsFile, v2Prefs.TranslationsFile);
+		wcscpy_s(prefs.Locale, v2Prefs.Locale);
+		wcscpy_s(prefs.OutputFormat, v2Prefs.OutputFormat);
+		prefs.AutoOpenFolder = v2Prefs.AutoOpenFolder;
+		prefs.WriteUTF8BOM = true;
 
 		return prefs;
 	}

@@ -2,11 +2,102 @@
 
 #include <thread>
 #include <chrono>
+#include <fstream>
 
 #include "BuildDate.h"
 #include "VersionChecker.h"
 #include "MessageBoxManager.h"
 #include "StringConverter.h"
+#include "DirectoryManager.h"
+
+namespace
+{
+	//Self-contained file logging for the version check. The check runs on a detached
+	//background thread and must never touch the global Logger singleton, which the main
+	//export lifecycle creates (BeginExport) and destroys (FreeAllData).
+	void LogVersionCheck(const std::wstring& message)
+	{
+		TCHAR path[MAX_PATH];
+		if (SHGetFolderPathW(0, CSIDL_LOCAL_APPDATA, 0, SHGFP_TYPE_CURRENT, path) != S_OK)
+			return;
+
+		std::wstring dir = std::wstring(path) + L"\\AutomationGame\\CSVExporter Teal\\Logs";
+		if (!DirectoryManager::CheckPathIsDirectory(dir))
+		{
+			DirectoryManager::TryCreateDirectoryRecursive(dir);
+		}
+
+		std::wofstream log((dir + L"\\CSVExporterTeal-VersionCheck.log").c_str(), std::ios::out | std::ios::app);
+		if (!log.is_open())
+			return;
+
+		auto now = std::chrono::system_clock::now();
+		auto timeT = std::chrono::system_clock::to_time_t(now);
+		std::tm tm;
+		localtime_s(&tm, &timeT);
+
+		wchar_t timestamp[64];
+		wcsftime(timestamp, 64, L"%Y-%m-%d %H:%M:%S", &tm);
+
+		log << L"[" << timestamp << L"] [INFO] " << message << std::endl;
+	}
+
+	//Self-contained HTTP GET for the version check thread. HTTPManager::Get logs through
+	//the global Logger singleton (dereferencing it without a null check), so it must not
+	//be used from the background thread. Everything here is local: its own client, its
+	//own strings, and the file logging above.
+	std::string VersionCheckHttpGet(const std::string& urlHost, const std::string& urlPath, const httplib::Params& params, bool includeAPIKey)
+	{
+		try
+		{
+			httplib::Client client(urlHost);
+			httplib::Headers headers = {
+				{ "User-Agent", CSVE_HTTP_USER_AGENT },
+				{ "Connection", "close" }
+			};
+
+#ifdef CSVE_HTTP_API_KEY
+			if (includeAPIKey)
+			{
+				headers.emplace("X-API-Key", CSVE_HTTP_API_KEY);
+			}
+#endif
+
+			std::string queryString = httplib::append_query_params(urlPath, params);
+
+			client.set_connection_timeout(5, 0);
+			client.set_read_timeout(5, 0);
+
+			auto result = client.Get(queryString, headers);
+			if (result)
+			{
+				if (result->status == 200)
+				{
+					return result->body;
+				}
+
+				LogVersionCheck(L"[VersionChecker] Request failed: " + StringConverter::to_wstring(urlHost + urlPath));
+				LogVersionCheck(L"Status: " + std::to_wstring(result->status));
+				LogVersionCheck(StringConverter::to_wstring(result->body));
+			}
+			else
+			{
+				LogVersionCheck(L"[VersionChecker] Request connection failed: " + StringConverter::to_wstring(urlHost + urlPath));
+			}
+		}
+		catch (const std::exception& e)
+		{
+			LogVersionCheck(L"[VersionChecker] Request failed: " + StringConverter::to_wstring(urlHost + urlPath));
+			LogVersionCheck(StringConverter::to_wstring(e.what()));
+		}
+		catch (...)
+		{
+			LogVersionCheck(L"[VersionChecker] Request failed: " + StringConverter::to_wstring(urlHost + urlPath));
+			LogVersionCheck(L"Unknown error");
+		}
+		return "";
+	}
+}
 
 void VersionChecker::RunVersionCheck()
 {
@@ -20,28 +111,25 @@ void VersionChecker::RunVersionCheck()
 
 void VersionChecker::RunVersionCheckThread()
 {
-	Logger::CreateLogger(L"CSVExporterTeal-VersionCheck.log", true);
-	Logger::GetLogger()->Log(L"RunVersionCheckThread");
+	LogVersionCheck(L"RunVersionCheckThread");
 
 	httplib::Params requestParams = { CSVE_VERSIONCHECK_TARGET_URL_PARAMS };
 
-	std::string responseData = HTTPManager::Get(CSVE_VERSIONCHECK_TARGET_URL_HOST, CSVE_VERSIONCHECK_TARGET_URL_PATH, requestParams, true);
+	std::string responseData = VersionCheckHttpGet(CSVE_VERSIONCHECK_TARGET_URL_HOST, CSVE_VERSIONCHECK_TARGET_URL_PATH, requestParams, true);
 	if (responseData.empty())
 	{
-		Logger::GetLogger()->Log(L"[VersionChecker] Failed to reach endpoint to retrieve version data");
-		Logger::FreeLogger();
+		LogVersionCheck(L"[VersionChecker] Failed to reach endpoint to retrieve version data");
 		return;
 	}
-	Logger::GetLogger()->Log(L"[VersionChecker]");
-	Logger::GetLogger()->Log(StringConverter::to_wstring(responseData));
+	LogVersionCheck(L"[VersionChecker]");
+	LogVersionCheck(StringConverter::to_wstring(responseData));
 
 	json jsonData;
 	if (JSONFileManager::TryParseJSONData<std::string>(responseData, &jsonData, true))
 	{
 		if (!jsonData.contains("exporterVersion"))
 		{
-			Logger::GetLogger()->Log(L"[VersionChecker] Failed to retrieve version data from server response");
-			Logger::FreeLogger();
+			LogVersionCheck(L"[VersionChecker] Failed to retrieve version data from server response");
 			return;
 		}
 
@@ -51,7 +139,7 @@ void VersionChecker::RunVersionCheckThread()
 
 		if (jsonData.contains("displayVersion") && jsonData["displayVersion"].is_string())
 		{
-			std::string& exporterDisplayVersionUTF8 = jsonData["displayVersion"].get<std::string>();
+			std::string exporterDisplayVersionUTF8 = jsonData["displayVersion"].get<std::string>();
 			exporterDisplayVersion = StringConverter::to_wstring(exporterDisplayVersionUTF8);
 		}
 
@@ -62,14 +150,12 @@ void VersionChecker::RunVersionCheckThread()
 #ifdef CSVE_VERSIONCHECK_UPDATE_URL
 			const std::wstring updateURL = CSVE_VERSIONCHECK_UPDATE_URL;
 			ss << "\nWould you like to open the download page now?";
-						MessageBoxManager::ShowOpenDialog(ss.str(), L"CSVExporter Teal Update available", updateURL);
+			MessageBoxManager::ShowOpenDialog(ss.str(), L"CSVExporter Teal Update available", updateURL);
 #else
 			MessageBoxManager::ShowMessageBox(ss.str(), L"CSVExporter Teal Update available");
 #endif
-
 		}
 	}
-	Logger::FreeLogger();
 }
 
 bool VersionChecker::CheckNotificationPaused()
@@ -144,17 +230,37 @@ bool VersionChecker::CheckNotificationPaused()
 
 		if (writeNewFile)
 		{
-			errno_t err = _wfopen_s(&file, timestampFile.c_str(), L"wb");
-			if (!err && file)
+			//Create the directory before writing, otherwise the timestamp never persists
+			//on a fresh install and the update notification fires on every launch
+			if (!DirectoryManager::CheckPathIsDirectory(prefsDir))
+			{
+				if (!DirectoryManager::TryCreateDirectoryRecursive(prefsDir))
+				{
+					LogVersionCheck(L"[VersionChecker] Failed to create directory for notification timestamp: " + prefsDir);
+				}
+			}
+
+			errno_t writeErr = _wfopen_s(&file, timestampFile.c_str(), L"wb");
+			if (!writeErr && file)
 			{
 				auto now = std::chrono::system_clock::now();
 				uint8_t timestampFileVersion = CSVE_VERSIONCHECK_TIMESTAMP_FILE_VERSION;
-				fwrite(&timestampFileVersion, sizeof(timestampFileVersion), 1, file);
+				if (fwrite(&timestampFileVersion, sizeof(timestampFileVersion), 1, file) != 1)
+				{
+					LogVersionCheck(L"[VersionChecker] Failed to write notification timestamp file version: " + timestampFile);
+				}
 
 				int64_t currentSeconds = std::chrono::duration_cast<std::chrono::seconds>(now.time_since_epoch()).count();
-				fwrite(&currentSeconds, sizeof(int64_t), 1, file);
+				if (fwrite(&currentSeconds, sizeof(int64_t), 1, file) != 1)
+				{
+					LogVersionCheck(L"[VersionChecker] Failed to write notification timestamp: " + timestampFile);
+				}
 
 				fclose(file);
+			}
+			else
+			{
+				LogVersionCheck(L"[VersionChecker] Failed to open notification timestamp file for writing: " + timestampFile);
 			}
 		}
 	}

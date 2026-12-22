@@ -23,7 +23,7 @@ private:
 	AuExpManager* m_ExportManager;
 
 	std::wstring EscapeXml(const std::wstring& value) const;
-	void WriteCarElement(std::wofstream& file, const std::vector<LuaDataHeader>& luaDataHeaders) const;
+	void WriteCarElement(std::wostream& file, const std::vector<LuaDataHeader>& luaDataHeaders) const;
 	std::wstring BuildHeaderKeyString(const std::vector<LuaDataHeader>& luaDataHeaders) const;
 	bool CheckSameHeader(const std::wstring& headerKeyString) const;
 };

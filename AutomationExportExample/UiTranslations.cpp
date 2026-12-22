@@ -1,24 +1,12 @@
 #include "stdafx.h"
 #include "UiTranslations.h"
 
-#define _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
-#include <codecvt>
-#undef _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
-
 #include <fstream>
 #include "ExportManager.h"
 #include "StringConverter.h"
 #include "JSONFileManager.h"
 std::unordered_map<std::wstring, std::unordered_map<std::wstring, std::wstring>> UiTranslations::s_Translations;
 bool UiTranslations::s_Initialized = false;
-
-const std::unordered_map<std::wstring, std::wstring> UiTranslations::s_SupportedLanguages = {
-	{ L"en", L"English" },
-	{ L"de", L"Deutsch" },
-	{ L"fr", L"Français" },
-	{ L"ru", L"Русский" },
-	{ L"zh", L"中文" }
-};
 
 void UiTranslations::Initialize()
 {
@@ -91,14 +79,28 @@ void UiTranslations::Initialize()
 	s_Initialized = true;
 }
 
-std::wstring UiTranslations::Get(const std::wstring& key, const std::wstring& fallback)
+std::wstring UiTranslations::Get(const std::wstring& key, const std::wstring& fallback, const std::wstring& lang)
 {
 	if (!s_Initialized)
 	{
 		Initialize();
 	}
 
-	// First try English
+	// First try the requested language, if one was provided
+	if (!lang.empty())
+	{
+		auto langIt = s_Translations.find(lang);
+		if (langIt != s_Translations.end())
+		{
+			auto keyIt = langIt->second.find(key);
+			if (keyIt != langIt->second.end())
+			{
+				return keyIt->second;
+			}
+		}
+	}
+
+	// Then fall back to English
 	auto enIt = s_Translations.find(L"en");
 	if (enIt != s_Translations.end())
 	{
@@ -109,11 +111,7 @@ std::wstring UiTranslations::Get(const std::wstring& key, const std::wstring& fa
 		}
 	}
 
-	// Then try the requested language
-	auto langIt = s_Translations.find(key); // This is wrong - should use locale
-	// Actually let's fix this: the caller should pass locale separately
-	// For now, just return fallback if nothing found
-
+	// Finally the caller-provided default, or the key itself
 	return fallback.empty() ? key : fallback;
 }
 

@@ -40,18 +40,7 @@ inline JSONSchemaResultType operator|(JSONSchemaResultType lhs, JSONSchemaResult
 		);
 }
 
-static const std::unordered_map<std::string, JSONSchemaResultType> JSONSchemaResultTypeMap = {
-	{ "string", JSONSchemaResultType::STRING },
-	{ "str", JSONSchemaResultType::STRING },
-	{ "int", JSONSchemaResultType::INT },
-	{ "integer", JSONSchemaResultType::INT },
-	{ "float", JSONSchemaResultType::FLOAT },
-	{ "bool", JSONSchemaResultType::BOOL },
-	{ "boolean", JSONSchemaResultType::BOOL },
-	{ "number", JSONSchemaResultType::NUMBER },
-	{ "num", JSONSchemaResultType::NUMBER },
-	{ "any", JSONSchemaResultType::ANY }
-};
+extern const std::unordered_map<std::string, JSONSchemaResultType> JSONSchemaResultTypeMap;
 
 class JSONFileManager
 {

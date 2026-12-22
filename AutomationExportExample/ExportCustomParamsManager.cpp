@@ -5,6 +5,10 @@
 #include "DirectoryManager.h"
 #include "StringConverter.h"
 
+const std::unordered_map<std::string, ExportParamsWebResponseType> ExportParamsWebResponseTypeMap = {
+	{ "text", ExportParamsWebResponseType::TEXT },
+	{ "json", ExportParamsWebResponseType::JSON },
+};
 
 ExportCustomParamsGroup ExportCustomParamsManager::LoadParameterJSONs(const std::wstring& path, bool allowWebString, bool allowWebBool)
 {
@@ -174,6 +178,11 @@ void ExportCustomParamsManager::ParseParameterList(const json& array, ExportCust
 			Logger::GetLogger()->Log(L"[ExportCustomParamsManager] Failed to parse JSON file: Parameter definition does not set a type");
 			continue;
 		}
+		if (!parameter["type"].is_string())
+		{
+			Logger::GetLogger()->Log(L"[ExportCustomParamsManager] Failed to parse JSON file: Parameter definition type is of invalid data type");
+			continue;
+		}
 
 		bool isStringParameter = false;
 		std::string parameterType = parameter["type"].get<std::string>();
@@ -332,14 +341,14 @@ void ExportCustomParamsManager::ParseParameterList(const json& array, ExportCust
 				std::vector<int> allowedStatuses = { 200 };
 
 				if (web.contains("allowedStatuses") && web["allowedStatuses"].is_array())
-								{
-									try {
-										allowedStatuses = web["allowedStatuses"].get<std::vector<int>>();
-									}
-									catch (const nlohmann::json::type_error& e) {
-										Logger::GetLogger()->Log(L"[ExportCustomParamsManager] Failed to parse JSON file: " + StringConverter::to_wstring(e.what()));
-									}
-								}
+				{
+					try {
+						allowedStatuses = web["allowedStatuses"].get<std::vector<int>>();
+					}
+					catch (const nlohmann::json::type_error& e) {
+						Logger::GetLogger()->Log(L"[ExportCustomParamsManager] Failed to parse JSON file: " + StringConverter::to_wstring(e.what()));
+					}
+				}
 
 				bool textOnFail = false;
 				if (web.contains("textOnFail") && web["textOnFail"].is_boolean())

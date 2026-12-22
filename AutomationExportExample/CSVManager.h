@@ -1,8 +1,9 @@
 #pragma once
 
-#include "stdafx.h"
 #include <sstream>
 #include <fstream>
+#include <vector>
+#include <locale>
 #include "LuaDataHeader.h"
 
 class AuExpManager;
@@ -17,9 +18,9 @@ public:
 
 
 private:
-	inline void WriteHeader(std::wofstream& outputFile, std::wstring headerText) const { outputFile << headerText; }
-	void WriteData(std::wofstream& outputFile, std::vector<LuaDataHeader>& luaDataHeaders) const;
-	void WriteQuotedValue(std::wofstream& outputFile, const std::wstring& value) const;
+	inline void WriteHeader(std::wostream& outputFile, const std::wstring& headerText) const { outputFile << headerText; }
+	void WriteData(std::wostream& outputFile, std::vector<LuaDataHeader>& luaDataHeaders) const;
+	void WriteQuotedValue(std::wostream& outputFile, const std::wstring& value) const;
 
 	std::wstring BuildCSVHeaderString(std::vector<LuaDataHeader>& luaDataHeaders, const std::locale& locale) const;
 	bool CheckSameHeader(const std::wstring& headerString) const;

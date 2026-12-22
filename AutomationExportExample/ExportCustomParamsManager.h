@@ -1,5 +1,6 @@
 #pragma once
 #include <future>
+#include <unordered_map>
 
 #include "nlohmann/json.hpp"
 using json = nlohmann::ordered_json;
@@ -48,10 +49,7 @@ struct WebValueRequestParams
 	bool TextOnFail;
 };
 
-static const std::unordered_map<std::string, ExportParamsWebResponseType> ExportParamsWebResponseTypeMap = {
-	{ "text", ExportParamsWebResponseType::TEXT },
-	{ "json", ExportParamsWebResponseType::JSON },
-};
+extern const std::unordered_map<std::string, ExportParamsWebResponseType> ExportParamsWebResponseTypeMap;
 
 class ExportCustomParamsManager
 {

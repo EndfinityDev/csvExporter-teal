@@ -4,23 +4,43 @@
 #include "MessageBoxManager.h"
 #include "StringConverter.h"
 
+const std::unordered_map<std::string, JSONSchemaResultType> JSONSchemaResultTypeMap = {
+	{ "string", JSONSchemaResultType::STRING },
+	{ "str", JSONSchemaResultType::STRING },
+	{ "int", JSONSchemaResultType::INT },
+	{ "integer", JSONSchemaResultType::INT },
+	{ "float", JSONSchemaResultType::FLOAT },
+	{ "bool", JSONSchemaResultType::BOOL },
+	{ "boolean", JSONSchemaResultType::BOOL },
+	{ "number", JSONSchemaResultType::NUMBER },
+	{ "num", JSONSchemaResultType::NUMBER },
+	{ "any", JSONSchemaResultType::ANY }
+};
+
 bool JSONFileManager::TryParseJSONFile(std::wstring filename, std::wstring path, json* outData, 
 										const bool silentError, const JSONDataType topLevelType)
 {
 	std::wstring sanitizedName = FileUtils::SanitizeFileNameWithExtension(filename, L".json");
 
 	std::wstring fullFilePath = path + L'\\' + sanitizedName;
-	std::wifstream file(fullFilePath.c_str(), std::ifstream::in | std::ifstream::binary);
+	std::ifstream file(fullFilePath.c_str(), std::ifstream::in | std::ifstream::binary);
 
 	if (!file.is_open())
 		return false;
 
-	std::wstringstream tempFile;
-	tempFile << file.rdbuf();
+	// Read the file as raw bytes; JSON files on disk are UTF-8 (optionally with BOM)
+	std::string tempFile((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
 
 	file.close();
 
-	return TryParseJSONData(tempFile.str(), outData, silentError, topLevelType);
+	// Strip UTF-8 BOM if present
+	if (tempFile.size() >= 3 &&
+		(unsigned char)tempFile[0] == 0xEF && (unsigned char)tempFile[1] == 0xBB && (unsigned char)tempFile[2] == 0xBF)
+	{
+		tempFile = tempFile.substr(3);
+	}
+
+	return TryParseJSONData(tempFile, outData, silentError, topLevelType);
 }
 
 template <typename T>

@@ -1,16 +1,13 @@
-#include "CSVManager.h"
-
 #include "stdafx.h"
 
-#define _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
-#include <codecvt>
-#undef _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
+#include "CSVManager.h"
 
 #include <ctime>
 
 #include "BuildDate.h"
 #include "MessageBoxManager.h"
 #include "StringConverter.h"
+#include "FileUtils.h"
 
 CSVManager::CSVManager(std::wstring filepath, std::wstring delimiter, bool requireSameHeader) :
 	m_FilePath(filepath),
@@ -19,20 +16,6 @@ CSVManager::CSVManager(std::wstring filepath, std::wstring delimiter, bool requi
 	m_ExportManager(AuExpManager::GetInstance())
 {
 }
-
-/*
-void CSVManager::AddData(const LuaData& data)
-{
-	if (VerifyHeaders(data))
-	{
-		m_Data.push_back(data);
-	}
-	else
-	{
-		throw "Non-matching headers encountered";
-	}
-}
-*/
 
 std::wstring CSVManager::BuildCSVHeaderString(std::vector<LuaDataHeader>& luaDataHeaders, const std::locale& locale) const
 {
@@ -50,7 +33,7 @@ std::wstring CSVManager::BuildCSVHeaderString(std::vector<LuaDataHeader>& luaDat
 	return stringStream.str();
 }
 
-void CSVManager::WriteData(std::wofstream& outputFile, std::vector<LuaDataHeader>& luaDataHeaders) const
+void CSVManager::WriteData(std::wostream& outputFile, std::vector<LuaDataHeader>& luaDataHeaders) const
 {
 	outputFile << L"\n";
 	//std::wstringstream stringStream;
@@ -164,8 +147,7 @@ void CSVManager::Save(std::vector<LuaDataHeader>& luaDataHeaders) const
 		try
 		{
 			std::string localeNameA = StringConverter::to_utf8string(localeName);
-			std::locale baseLocale(localeNameA);
-			locale = std::locale(baseLocale, new std::codecvt_utf8_utf16<wchar_t>);
+			locale = std::locale(localeNameA);
 		}
 		catch (const std::runtime_error&)
 		{
@@ -189,11 +171,14 @@ void CSVManager::Save(std::vector<LuaDataHeader>& luaDataHeaders) const
 			}
 		}
 
-		std::wofstream outputFile(m_FilePath, std::ios::app | std::ios::binary);
-		outputFile.imbue(locale);
-
-		WriteData(outputFile, luaDataHeaders);
-		outputFile.close();
+		// Append the data row, matching the encoding of the existing file
+		std::wostringstream rowStreamImpl;
+		WriteData(rowStreamImpl, luaDataHeaders);
+		bool existingIsUtf8 = FileUtils::FileStartsWithUtf8Bom(m_FilePath);
+		if (!FileUtils::WriteTextFile(m_FilePath, rowStreamImpl.str(), existingIsUtf8, true))
+		{
+			Logger::GetLogger()->Log(L"[CSVManager] Failed to open CSV file for appending: " + m_FilePath);
+		}
 
 	}
 	else if (att == FILE_ATTRIBUTE_DIRECTORY)
@@ -204,37 +189,40 @@ void CSVManager::Save(std::vector<LuaDataHeader>& luaDataHeaders) const
 	{
 		//make new file safely
 		std::wstring headerString = BuildCSVHeaderString(luaDataHeaders, locale);
-		std::wofstream outputFile(m_FilePath, std::ios::out | std::ios::binary);
-		outputFile.imbue(locale);
-		WriteHeader(outputFile, headerString);
-		WriteData(outputFile, luaDataHeaders);
-		outputFile.close();
+		std::wostringstream contentStream;
+		WriteHeader(contentStream, headerString);
+		WriteData(contentStream, luaDataHeaders);
+		if (!FileUtils::WriteTextFile(m_FilePath, contentStream.str(), m_ExportManager->GetWriteUTF8BOM(), false))
+		{
+			Logger::GetLogger()->Log(L"[CSVManager] Failed to open CSV file for writing: " + m_FilePath);
+		}
 	}
 }
 
 bool CSVManager::CheckSameHeader(const std::wstring& headerString) const
 {
-	std::wifstream readFileStream(m_FilePath.c_str(), std::ios::in | std::ios::binary);
-	bool isSameHeader = false;
+	std::wstring content;
+	if (!FileUtils::ReadTextFile(m_FilePath, content))
+		return false;
 
-	std::wstring firstLine;
-	if (std::getline(readFileStream, firstLine)) {
-		if (!firstLine.empty() && firstLine.back() == L'\r') {
-			firstLine.pop_back();
-		}
-
-		const wchar_t UTF8Bom = L'\xFEFF';
-		if (!firstLine.empty() && firstLine[0] == UTF8Bom) {
-			firstLine.erase(0, 1);
-		}
-		isSameHeader = firstLine == headerString;
+	// Compare only the first line
+	std::wstring firstLine = content;
+	size_t newlinePos = firstLine.find_first_of(L"\r\n");
+	if (newlinePos != std::wstring::npos)
+	{
+		firstLine.erase(newlinePos);
 	}
 
-	readFileStream.close();
-	return isSameHeader;
+	// Strip BOM if present (should already be handled by ReadTextFile, but be defensive)
+	const wchar_t UTF8Bom = L'\xFEFF';
+	if (!firstLine.empty() && firstLine[0] == UTF8Bom) {
+		firstLine.erase(0, 1);
+	}
+
+	return firstLine == headerString;
 }
 
-void CSVManager::WriteQuotedValue(std::wofstream& outputFile, const std::wstring& value) const
+void CSVManager::WriteQuotedValue(std::wostream& outputFile, const std::wstring& value) const
 {
 	bool needsQuoting = false;
 	for (wchar_t c : value)

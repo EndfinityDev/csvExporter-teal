@@ -1,10 +1,6 @@
-#include "ExportManifest.h"
-
 #include "stdafx.h"
 
-#define _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
-#include <codecvt>
-#undef _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
+#include "ExportManifest.h"
 
 #include "ExportManager.h"
 #include "StringConverter.h"
@@ -47,24 +43,6 @@ void ExportManifest::AddEntry(const ExportManifestEntry& entry)
 	SaveManifest(entries);
 }
 
-std::vector<ExportManifestEntry> ExportManifest::LoadAll()
-{
-	std::vector<ExportManifestEntry> entries;
-	std::wstring manifestPath = GetManifestPath();
-	if (manifestPath.empty()) return entries;
-
-	LoadManifest(entries);
-	return entries;
-}
-
-void ExportManifest::Clear()
-{
-	std::wstring manifestPath = GetManifestPath();
-	if (manifestPath.empty()) return;
-
-	DeleteFileW(manifestPath.c_str());
-}
-
 bool ExportManifest::SaveManifest(const std::vector<ExportManifestEntry>& entries)
 {
 	std::wstring manifestPath = GetManifestPath();
@@ -84,16 +62,46 @@ bool ExportManifest::SaveManifest(const std::vector<ExportManifestEntry>& entrie
 		j.push_back(entryJson);
 	}
 
-	std::ofstream file(manifestPath.c_str(), std::ios::out | std::ios::binary);
-	if (file.is_open())
+	// Write to a temporary file first, then swap it in, so a crash mid-write
+	// cannot corrupt the existing manifest. The previous manifest is kept as .bak.
+	std::wstring tempPath = manifestPath + L".tmp";
+	std::wstring bakPath = manifestPath + L".bak";
+
 	{
+		std::ofstream file(tempPath.c_str(), std::ios::out | std::ios::binary | std::ios::trunc);
+		if (!file.is_open())
+		{
+			Logger::GetLogger()->Log(L"[ExportManifest] Failed to write temporary manifest: " + tempPath);
+			return false;
+		}
 		file << j.dump(2);
 		file.close();
-		return true;
 	}
 
-	Logger::GetLogger()->Log(L"[ExportManifest] Failed to write manifest: " + manifestPath);
-	return false;
+	DWORD att = GetFileAttributes(manifestPath.c_str());
+	if (att != INVALID_FILE_ATTRIBUTES && att != FILE_ATTRIBUTE_DIRECTORY)
+	{
+		// Keep a backup of the previous manifest
+		if (!CopyFileW(manifestPath.c_str(), bakPath.c_str(), FALSE))
+		{
+			Logger::GetLogger()->Log(L"[ExportManifest] Failed to create manifest backup: " + manifestPath);
+		}
+
+		if (!DeleteFileW(manifestPath.c_str()))
+		{
+			Logger::GetLogger()->Log(L"[ExportManifest] Failed to delete old manifest: " + manifestPath);
+			DeleteFileW(tempPath.c_str());
+			return false;
+		}
+	}
+
+	if (!MoveFileExW(tempPath.c_str(), manifestPath.c_str(), MOVEFILE_REPLACE_EXISTING))
+	{
+		Logger::GetLogger()->Log(L"[ExportManifest] Failed to move temporary manifest into place: " + tempPath);
+		return false;
+	}
+
+	return true;
 }
 
 bool ExportManifest::LoadManifest(std::vector<ExportManifestEntry>& entries)

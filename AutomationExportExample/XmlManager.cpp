@@ -1,13 +1,10 @@
 #include "stdafx.h"
 #include "XmlManager.h"
 
-#define _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
-#include <codecvt>
-#undef _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
-
 #include <fstream>
 #include <sstream>
 #include "MessageBoxManager.h"
+#include "FileUtils.h"
 
 XmlManager::XmlManager(std::wstring filepath, bool prettyPrint, bool requireSameHeader) :
 	m_FilePath(filepath),
@@ -52,9 +49,11 @@ std::wstring XmlManager::BuildHeaderKeyString(const std::vector<LuaDataHeader>& 
 bool XmlManager::CheckSameHeader(const std::wstring& headerKeyString) const
 {
 	// Read existing file and extract the first <data key="..."> attributes to compare
-	std::wifstream readFileStream(m_FilePath.c_str(), std::ios::in | std::ios::binary);
-	if (!readFileStream.is_open())
+	std::wstring content;
+	if (!FileUtils::ReadTextFile(m_FilePath, content))
 		return false;
+
+	std::wistringstream stream(content);
 
 	// Parse keys from the first <car> block only
 	bool inFirstCar = false;
@@ -63,9 +62,9 @@ bool XmlManager::CheckSameHeader(const std::wstring& headerKeyString) const
 	std::wstring line;
 	int dataCount = 0;
 
-	while (!carClosed && std::getline(readFileStream, line))
+	while (!carClosed && std::getline(stream, line))
 	{
-		// Strip BOM if present
+		// Strip BOM if present (should already be handled by ReadTextFile, but be defensive)
 		const wchar_t UTF8Bom = L'\xFEFF';
 		if (!line.empty() && line[0] == UTF8Bom)
 			line.erase(0, 1);
@@ -101,11 +100,10 @@ bool XmlManager::CheckSameHeader(const std::wstring& headerKeyString) const
 		}
 	}
 
-	readFileStream.close();
 	return existingKeys == headerKeyString;
 }
 
-void XmlManager::WriteCarElement(std::wofstream& file, const std::vector<LuaDataHeader>& luaDataHeaders) const
+void XmlManager::WriteCarElement(std::wostream& file, const std::vector<LuaDataHeader>& luaDataHeaders) const
 {
 	// Write a single <car> element
 	file << L"<car";
@@ -236,9 +234,12 @@ void XmlManager::Save(const std::vector<LuaDataHeader>& luaDataHeaders) const
 		}
 
 		// Append: read existing content, insert new <car> before closing </cars>
-		std::wostringstream existingContent;
-		existingContent << std::wifstream(m_FilePath.c_str()).rdbuf();
-		std::wstring content = existingContent.str();
+		std::wstring content;
+		if (!FileUtils::ReadTextFile(m_FilePath, content))
+		{
+			Logger::GetLogger()->Log(L"[XmlManager] Failed to read existing XML file for appending: " + m_FilePath);
+			return;
+		}
 
 		// Find the last </cars> and insert our <car> element before it
 		size_t closePos = content.rfind(L"</cars>");
@@ -248,21 +249,20 @@ void XmlManager::Save(const std::vector<LuaDataHeader>& luaDataHeaders) const
 			return;
 		}
 
-		std::wofstream file(m_FilePath.c_str(), std::ios::out | std::ios::trunc | std::ios::binary);
-		if (!file.is_open())
+		std::wostringstream newContent;
+		// Write everything up to </cars>
+		newContent << content.substr(0, closePos);
+		// Write the new car element
+		WriteCarElement(newContent, luaDataHeaders);
+		// Write the closing tag
+		newContent << L"</cars>\n";
+
+		// Rewrite the file, matching the encoding of the existing file
+		bool existingIsUtf8 = FileUtils::FileStartsWithUtf8Bom(m_FilePath);
+		if (!FileUtils::WriteTextFile(m_FilePath, newContent.str(), existingIsUtf8, false))
 		{
 			Logger::GetLogger()->Log(L"[XmlManager] Failed to open XML file for writing: " + m_FilePath);
-			return;
 		}
-
-		// Write everything up to </cars>
-		file << content.substr(0, closePos);
-		// Write the new car element
-		WriteCarElement(file, luaDataHeaders);
-		// Write the closing tag
-		file << L"</cars>\n";
-
-		file.close();
 	}
 	else if (att == FILE_ATTRIBUTE_DIRECTORY)
 	{
@@ -271,24 +271,22 @@ void XmlManager::Save(const std::vector<LuaDataHeader>& luaDataHeaders) const
 	else
 	{
 		// New file — create with <cars> root wrapper
-		std::wofstream file(m_FilePath.c_str(), std::ios::out | std::ios::binary);
-		if (!file.is_open())
-		{
-			Logger::GetLogger()->Log(L"[XmlManager] Failed to open XML file for writing: " + m_FilePath);
-			return;
-		}
+		std::wostringstream newContent;
 
 		// Write XML declaration
-		file << L"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-		file << L"<cars>\n";
+		newContent << L"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+		newContent << L"<cars>\n";
 
 		// Write the car element
-		WriteCarElement(file, luaDataHeaders);
+		WriteCarElement(newContent, luaDataHeaders);
 
 		// Close root element
-		file << L"</cars>\n";
+		newContent << L"</cars>\n";
 
-		file.close();
+		if (!FileUtils::WriteTextFile(m_FilePath, newContent.str(), m_ExportManager->GetWriteUTF8BOM(), false))
+		{
+			Logger::GetLogger()->Log(L"[XmlManager] Failed to open XML file for writing: " + m_FilePath);
+		}
 	}
 }
 

@@ -150,4 +150,16 @@ public:
 
         return str.substr(start, range);
     }
+
+    static void ReplaceAll(std::wstring& str, const std::wstring& from, const std::wstring& to) {
+        if (from.empty()) {
+            return;
+        }
+
+        size_t pos = 0;
+        while ((pos = str.find(from, pos)) != std::wstring::npos) {
+            str.replace(pos, from.length(), to);
+            pos += to.length();
+        }
+    }
 };

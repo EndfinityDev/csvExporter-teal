@@ -12,8 +12,8 @@ public:
 	// Load translations from embedded resource (called once)
 	static void Initialize();
 
-	// Get localized string, falls back to English then to the provided default
-	static std::wstring Get(const std::wstring& key, const std::wstring& fallback = L"");
+	// Get localized string: requested language, then English, then the provided default, then the key
+	static std::wstring Get(const std::wstring& key, const std::wstring& fallback, const std::wstring& lang = L"");
 
 	// Extract language code from locale string (e.g., "de-DE" -> "de")
 	static std::wstring ExtractLanguageFromLocale(const std::wstring& locale);
@@ -21,7 +21,4 @@ public:
 private:
 	static std::unordered_map<std::wstring, std::unordered_map<std::wstring, std::wstring>> s_Translations;
 	static bool s_Initialized;
-
-	// Map of supported language codes to their display names
-	static const std::unordered_map<std::wstring, std::wstring> s_SupportedLanguages;
 };

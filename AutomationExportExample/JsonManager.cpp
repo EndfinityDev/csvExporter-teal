@@ -1,10 +1,6 @@
 #include "stdafx.h"
 #include "JsonManager.h"
 
-#define _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
-#include <codecvt>
-#undef _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
-
 #include <fstream>
 #include <sstream>
 #include <ctime>
@@ -18,7 +14,7 @@ JsonManager::JsonManager(std::wstring filepath, bool prettyPrint, bool requireSa
 {
 }
 
-json JsonManager::SerializeHeader(const LuaDataHeader& data) const
+json SerializeLuaDataEntry(AuExpManager* exportManager, const LuaDataHeader& data)
 {
 	json j;
 	j["header"] = StringConverter::to_utf8string(data.HeaderTitle);
@@ -29,10 +25,10 @@ json JsonManager::SerializeHeader(const LuaDataHeader& data) const
 	case CSVDataType::STRING:
 	{
 		std::wstring value = L"???";
-		m_ExportManager->TryGetStringData(data.HeaderName, value);
+		exportManager->TryGetStringData(data.HeaderName, value);
 		if (!data.DoNotTranslate)
 		{
-			m_ExportManager->GetTranslation(&value);
+			exportManager->GetTranslation(&value);
 		}
 		j["value"] = StringConverter::to_utf8string(value);
 		j["type"] = "string";
@@ -41,7 +37,7 @@ json JsonManager::SerializeHeader(const LuaDataHeader& data) const
 	case CSVDataType::FLOAT:
 	{
 		float num;
-		if (m_ExportManager->TryGetFloatData(data.HeaderName, &num))
+		if (exportManager->TryGetFloatData(data.HeaderName, &num))
 		{
 			int precision = data.Precision >= 0 ? data.Precision : 6;
 			char buf[64];
@@ -58,7 +54,7 @@ json JsonManager::SerializeHeader(const LuaDataHeader& data) const
 	case CSVDataType::INTEGER:
 	{
 		float num;
-		if (m_ExportManager->TryGetFloatData(data.HeaderName, &num))
+		if (exportManager->TryGetFloatData(data.HeaderName, &num))
 		{
 			j["value"] = static_cast<nlohmann::json::number_integer_t>(num);
 		}
@@ -72,7 +68,7 @@ json JsonManager::SerializeHeader(const LuaDataHeader& data) const
 	case CSVDataType::BOOL:
 	{
 		float num;
-		if (m_ExportManager->TryGetFloatData(data.HeaderName, &num))
+		if (exportManager->TryGetFloatData(data.HeaderName, &num))
 		{
 			j["value"] = (num != 0.0f);
 		}
@@ -86,7 +82,7 @@ json JsonManager::SerializeHeader(const LuaDataHeader& data) const
 	case CSVDataType::DATETIME:
 	{
 		float num;
-		if (m_ExportManager->TryGetFloatData(data.HeaderName, &num))
+		if (exportManager->TryGetFloatData(data.HeaderName, &num))
 		{
 			time_t rawTime = static_cast<time_t>(num);
 			std::tm tm;
@@ -110,7 +106,7 @@ json JsonManager::SerializeHeader(const LuaDataHeader& data) const
 	}
 	break;
 	case CSVDataType::CAR_NAME:
-		j["value"] = StringConverter::to_utf8string(m_ExportManager->GetCarName());
+		j["value"] = StringConverter::to_utf8string(exportManager->GetCarName());
 		j["type"] = "car_name";
 		break;
 	case CSVDataType::EXPORTER_VERSION:

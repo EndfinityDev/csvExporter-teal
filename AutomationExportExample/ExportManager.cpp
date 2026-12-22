@@ -5,10 +5,6 @@
 
 #include "stdafx.h"
 
-#define _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
-#include <codecvt>
-#undef _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
-
 #include <fstream>
 #include <sstream>
 
@@ -22,6 +18,7 @@
 #include "ExportCustomParamsManager.h"
 #include "ExportManifest.h"
 #include "JsonManager.h"
+#include "JsonLinesManager.h"
 #include "XmlManager.h"
 #include "BuildDate.h"
 
@@ -93,6 +90,7 @@ AuCarExpErrorCode AuExpManager::Init(const AuCarExpCarData* carData)
 	m_Locale = carData->GetStringData(ExporterStringData_Locale)->Value;
 	m_RequireSameCSVHeader = carData->GetBoolData(ExporterBoolData_RequireSameHeader)->Value;
 	m_AutoOpenFolder = carData->GetBoolData(ExporterBoolData_AutoOpenFolder)->Value;
+	m_WriteUTF8BOM = carData->GetBoolData(ExporterBoolData_WriteUTF8BOM)->Value;
 
 	// Validate delimiter - warn if empty or contains newlines
 	if (m_Delimiter.empty())
@@ -131,6 +129,23 @@ AuCarExpErrorCode AuExpManager::Init(const AuCarExpCarData* carData)
 
 	// Sanitizing Filename
 	std::wstring exportFileName = m_CarData->GetStringData(ExporterStringData_FileName)->Value;
+
+	// Expand filename templates: {car_name}, {date}, {time}, {datetime}
+	if (exportFileName.find(L'{') != std::wstring::npos)
+	{
+		time_t rawTime = time(nullptr);
+		std::tm tm;
+		localtime_s(&tm, &rawTime);
+		wchar_t dateBuf[32];
+		wcsftime(dateBuf, 32, L"%Y-%m-%d", &tm);
+		wchar_t timeBuf[32];
+		wcsftime(timeBuf, 32, L"%H-%M-%S", &tm);
+
+		StringUtils::ReplaceAll(exportFileName, L"{car_name}", m_CarData->GetCarName());
+		StringUtils::ReplaceAll(exportFileName, L"{datetime}", std::wstring(dateBuf) + L" " + timeBuf);
+		StringUtils::ReplaceAll(exportFileName, L"{date}", dateBuf);
+		StringUtils::ReplaceAll(exportFileName, L"{time}", timeBuf);
+	}
 
 	FileUtils::SanitizeFileNameIllegalCharacters(&exportFileName, s_IllegalCharacters);
 
@@ -301,7 +316,7 @@ void AuExpManager::ConfigureCustomParamData()
 
 	if (boolParameterCount != m_ExportCustomParamsGroup.BoolParams.size())
 	{
-				Logger::GetLogger()->Log(L"[ExportManager] Encountered mismatch between received and stored export boolean parameter counts");
+		Logger::GetLogger()->Log(L"[ExportManager] Encountered mismatch between received and stored export boolean parameter counts");
 		return;
 	}
 
@@ -355,7 +370,7 @@ void AuExpManager::BuildParamsLuaFile()
 			}
 		}
 
-								paramsLuaStream << StringConverter::to_utf8string(m_ExportCustomParamsGroup.StringParams[i].LuaName) << " = \"" << escaped_lua_string << "\"";
+		paramsLuaStream << StringConverter::to_utf8string(m_ExportCustomParamsGroup.StringParams[i].LuaName) << " = \"" << escaped_lua_string << "\"";
 	}
 	paramsLuaStream << "\n\t},";
 
@@ -371,7 +386,7 @@ void AuExpManager::BuildParamsLuaFile()
 		paramsLuaStream << StringConverter::to_utf8string(m_ExportCustomParamsGroup.BoolParams[i].LuaName) << " = " << (value ? "true" : "false");
 	}
 	paramsLuaStream << "\n\t}";
-	paramsLuaStream << "\n}\n\0";
+	paramsLuaStream << "\n}\n";
 
 	m_LuaFiles.push_back(paramsLuaStream.str());
 }
@@ -464,20 +479,21 @@ bool AuExpManager::LoadDataResource()
 	}
 
 	size_t size = SizeofResource(m_Module, hRes);
-	size++; // Null terminator
 
 	hResourceLoaded = LoadResource(m_Module, hRes);
 	char* dataA = (char*)LockResource(hResourceLoaded);
 
-	std::wstring dataW;
-	dataW.resize(size * sizeof(wchar_t), 0);
-	int result = MultiByteToWideChar(CP_UTF8, 0, dataA, static_cast<int>(strlen(dataA)), &dataW[0], static_cast<int>(dataW.size()));
+	// Resource data is not guaranteed to be NUL-terminated, so use the
+	// known resource size instead of strlen()
+	std::wstring dataW(size, L'\0');
+	int result = MultiByteToWideChar(CP_UTF8, 0, dataA, static_cast<int>(size), &dataW[0], static_cast<int>(dataW.size()));
 
-		if (result <= 0)
-		{
-			Logger::GetLogger()->Log(L"[ExportManager] Failed to convert dataset resource to wide char");
-			return false;
-		}
+	if (result <= 0)
+	{
+		Logger::GetLogger()->Log(L"[ExportManager] Failed to convert dataset resource to wide char");
+		return false;
+	}
+	dataW.resize(result);
 
 	json jsonData;
 	if (!JSONFileManager::TryParseJSONData(dataW, &jsonData))
@@ -675,20 +691,21 @@ bool AuExpManager::LoadTranslationResource()
 	}
 
 	size_t size = SizeofResource(m_Module, hRes);
-	size++; // Null terminator
 
 	hResourceLoaded = LoadResource(m_Module, hRes);
 	char* dataA = (char*)LockResource(hResourceLoaded);
 
-	std::wstring dataW;
-	dataW.resize(size * sizeof(wchar_t), 0);
-	int result = MultiByteToWideChar(CP_UTF8, 0, dataA, static_cast<int>(strlen(dataA)), &dataW[0], static_cast<int>(dataW.size()));
+	// Resource data is not guaranteed to be NUL-terminated, so use the
+	// known resource size instead of strlen()
+	std::wstring dataW(size, L'\0');
+	int result = MultiByteToWideChar(CP_UTF8, 0, dataA, static_cast<int>(size), &dataW[0], static_cast<int>(dataW.size()));
 
-		if (result <= 0)
-		{
-			Logger::GetLogger()->Log(L"[ExportManager] Failed to convert translations resource to wide char");
-			return false;
-		}
+	if (result <= 0)
+	{
+		Logger::GetLogger()->Log(L"[ExportManager] Failed to convert translations resource to wide char");
+		return false;
+	}
+	dataW.resize(result);
 
 	json jsonData;
 	if (!JSONFileManager::TryParseJSONData(dataW, &jsonData))
@@ -835,6 +852,11 @@ void AuExpManager::BuildSingleFile()
 		JsonManager jsonManager(m_ExportDirectory + L"\\" + m_FileName + L".json", true, m_RequireSameCSVHeader);
 		jsonManager.Save(m_LuaData);
 	}
+	else if (m_OutputFormat == L"jsonl")
+	{
+		JsonLinesManager jsonLinesManager(m_ExportDirectory + L"\\" + m_FileName + L".jsonl", m_RequireSameCSVHeader);
+		jsonLinesManager.Save(m_LuaData);
+	}
 	else if (m_OutputFormat == L"xml")
 	{
 		XmlManager xmlManager(m_ExportDirectory + L"\\" + m_FileName + L".xml", true, m_RequireSameCSVHeader);
@@ -876,11 +898,6 @@ void AuExpManager::SaveImages()
 	}
 }
 
-void AuExpManager::SaveMesh(const AuCarExpMesh* mesh, const wchar_t* name)
-{
-	return;
-}
-
 const wchar_t* AuExpManager::GetExportDirectory()
 {
 	static std::wstring result;
@@ -899,9 +916,6 @@ const wchar_t* AuExpManager::GetExportDirectory()
 
 void AuExpManager::AddLuaFloatData(const AuCarExpArray<AuCarExpLuaFloatData>& Data)
 {
-	if (Data.GetCount() > 0)
-		m_LuaDataAdded = true;
-
 	for (size_t i = 0; i < Data.GetCount(); i++)
 	{
 		m_LuaFloatData[Data[static_cast<unsigned int>(i)].ValueName] = Data[static_cast<unsigned int>(i)].Value;
@@ -910,9 +924,6 @@ void AuExpManager::AddLuaFloatData(const AuCarExpArray<AuCarExpLuaFloatData>& Da
 
 void AuExpManager::AddLuaStringData(const AuCarExpArray<AuCarExpLuaStringData>& Data)
 {
-	if (Data.GetCount() > 0)
-		m_LuaDataAdded = true;
-
 	for (size_t i = 0; i < Data.GetCount(); i++)
 	{
 		m_LuaStringData[Data[static_cast<unsigned int>(i)].ValueName] = Data[static_cast<unsigned int>(i)].Buffer;
@@ -962,25 +973,23 @@ void AuExpManager::AddLuaFiles(const AuCarExpArray<AuCarLuaDataFile>& data)
 {
 	size_t fileCount = data.GetCount();
 
-	std::locale locale;
-	if (!m_Locale.empty())
-	{
-		try
-		{
-			std::string localeNameA = StringConverter::to_utf8string(m_Locale);
-			std::locale baseLocale(localeNameA);
-			locale = std::locale(baseLocale, new std::codecvt_utf8_utf16<wchar_t>);
-		}
-		catch (const std::runtime_error&)
-		{
-			Logger::GetLogger()->Log(L"[ExportManager] Failed to set Lua file locale, using default");
-		}
-	}
-
 	for (size_t i = 0; i < fileCount; i++)
 	{
-		std::ofstream file(m_ExportDirectory + L"\\" + data[static_cast<unsigned int>(i)].FileName, std::ios::trunc | std::ios::binary);
-		file.imbue(locale);
+		// Sanitize the file name so a Lua script cannot write outside the export directory
+		std::wstring fileName = data[static_cast<unsigned int>(i)].FileName;
+		FileUtils::SanitizeFileNameIllegalCharacters(&fileName, s_IllegalCharacters);
+		if (fileName.empty())
+		{
+			AddWarning(L"Lua file export was skipped because its file name was invalid");
+			continue;
+		}
+
+		std::ofstream file(m_ExportDirectory + L"\\" + fileName, std::ios::trunc | std::ios::binary);
+		if (!file.is_open())
+		{
+			AddError(L"Failed to open Lua file for writing: " + fileName);
+			continue;
+		}
 		file.write(data[static_cast<unsigned int>(i)].Buffer, data[static_cast<unsigned int>(i)].BufferSize);
 		file.close();
 	}
