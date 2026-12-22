@@ -13,10 +13,6 @@
 #include "..\Include\AuCarExportDLL_AlRilma.h"
 #endif
 
-#if defined(_M_X64) || defined(_M_AMD64)
-	#define ARCHITECTURE_x64
-#endif
-
 #include "BuildDate.h"
 #include "ExportManager.h"
 #include "VersionChecker.h"
@@ -44,9 +40,7 @@ AuCarExpErrorCode AuCarExportDLL::GetExporterVersion(unsigned int* VersionNumber
 	//*VersionNumber = EXPVERSION;
 	*VersionNumber = BUILD_DATE_INT;
 
-#ifdef ARCHITECTURE_x64
 	VersionChecker::RunVersionCheck();
-#endif
 	return AuCarExpErrorCode_Success;
 }
 

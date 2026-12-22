@@ -40,7 +40,6 @@ def main():
         binariesArchive = zipfile.ZipFile(cwd + f"\\Builds\\.Distribution{buildNameAppendix}\\Installer\\binaries.zip", mode="w", compression=zipfile.ZIP_DEFLATED)
 
         binariesArchive.write(cwd + f"\\Builds\\Release{buildNameAppendix}\\csvExporter_teal_x64.dll", "csvExporter_teal_x64.dll")
-        binariesArchive.write(cwd + f"\\Builds\\Release{buildNameAppendix}\\csvExporter_teal_x86.dll", "csvExporter_teal_x86.dll")
 
         binariesArchive.close()
         
