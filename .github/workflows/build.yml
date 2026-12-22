@@ -1,0 +1,45 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build (Windows x64)
+    runs-on: windows-2022 # v142 + v143 toolsets and Git LFS are preinstalled on this image
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: true # vendored OpenSSL x64 libraries are stored in Git LFS
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build csvExporter (Terso+, Release x64)
+        run: msbuild csvExporter.sln /p:Configuration=Release /p:Platform=x64 /v:minimal /nologo
+
+      - name: Build csvExporter (Al-Rilma, Release x64)
+        run: msbuild csvExporter.sln /p:Configuration=Release_AlRilma /p:Platform=x64 /v:minimal /nologo
+
+      - name: Upload DLLs
+        uses: actions/upload-artifact@v4
+        with:
+          name: csvExporter_teal_x64_dlls
+          path: |
+            Builds/Release/csvExporter_teal_x64.dll
+            Builds/Release_AlRilma/csvExporter_teal_x64.dll
+          if-no-files-found: error
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: csvExporter_teal_x64_installers
+          path: |
+            Builds/Installer/Release/Installer_x64.exe
+            Builds/Installer/Release_AlRilma/Installer_x64.exe
+          if-no-files-found: warn

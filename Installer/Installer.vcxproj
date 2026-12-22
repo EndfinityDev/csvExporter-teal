@@ -103,7 +103,7 @@
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
     <PreBuildEvent>
-      <Command>where py &gt;nul 2&gt;nul &amp;&amp; py "$(SolutionDir)BuildInstallerPackage.py" --cwd "$(SolutionDir.TrimEnd("\"))" --nowait || (echo WARNING: Python not found, skipping installer content packaging build step. &amp;&amp; exit 0)</Command>
+      <Command>where py &gt;nul 2&gt;nul &amp;&amp; py "$(SolutionDir)BuildInstallerPackage.py" --cwd "$(SolutionDir.TrimEnd("\"))" --nowait || (where python &gt;nul 2&gt;nul &amp;&amp; python "$(SolutionDir)BuildInstallerPackage.py" --cwd "$(SolutionDir.TrimEnd("\"))" --nowait || (echo WARNING: Python not found, skipping installer content packaging build step. &amp;&amp; exit 0))</Command>
     </PreBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug_AlRilma|x64'">
@@ -119,7 +119,7 @@
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
     <PreBuildEvent>
-      <Command>where py &gt;nul 2&gt;nul &amp;&amp; py "$(SolutionDir)BuildInstallerPackage.py" --cwd "$(SolutionDir.TrimEnd("\"))" --nowait --appendix "_AlRilma" || (echo WARNING: Python not found, skipping installer content packaging build step. &amp;&amp; exit 0)</Command>
+      <Command>where py &gt;nul 2&gt;nul &amp;&amp; py "$(SolutionDir)BuildInstallerPackage.py" --cwd "$(SolutionDir.TrimEnd("\"))" --nowait --appendix "_AlRilma" || (where python &gt;nul 2&gt;nul &amp;&amp; python "$(SolutionDir)BuildInstallerPackage.py" --cwd "$(SolutionDir.TrimEnd("\"))" --nowait --appendix "_AlRilma" || (echo WARNING: Python not found, skipping installer content packaging build step. &amp;&amp; exit 0))</Command>
     </PreBuildEvent>
     <ResourceCompile>
       <PreprocessorDefinitions>CSVE_ALRILMA_BUILD;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -140,7 +140,7 @@
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
     <PreBuildEvent>
-      <Command>where py &gt;nul 2&gt;nul &amp;&amp; py "$(SolutionDir)BuildInstallerPackage.py" --cwd "$(SolutionDir.TrimEnd("\"))" --nowait || (echo WARNING: Python not found, skipping installer content packaging build step. &amp;&amp; exit 0)</Command>
+      <Command>where py &gt;nul 2&gt;nul &amp;&amp; py "$(SolutionDir)BuildInstallerPackage.py" --cwd "$(SolutionDir.TrimEnd("\"))" --nowait || (where python &gt;nul 2&gt;nul &amp;&amp; python "$(SolutionDir)BuildInstallerPackage.py" --cwd "$(SolutionDir.TrimEnd("\"))" --nowait || (echo WARNING: Python not found, skipping installer content packaging build step. &amp;&amp; exit 0))</Command>
     </PreBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release_AlRilma|x64'">
@@ -158,7 +158,7 @@
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
     <PreBuildEvent>
-      <Command>where py &gt;nul 2&gt;nul &amp;&amp; py "$(SolutionDir)BuildInstallerPackage.py" --cwd "$(SolutionDir.TrimEnd("\"))" --nowait --appendix "_AlRilma" || (echo WARNING: Python not found, skipping installer content packaging build step. &amp;&amp; exit 0)</Command>
+      <Command>where py &gt;nul 2&gt;nul &amp;&amp; py "$(SolutionDir)BuildInstallerPackage.py" --cwd "$(SolutionDir.TrimEnd("\"))" --nowait --appendix "_AlRilma" || (where python &gt;nul 2&gt;nul &amp;&amp; python "$(SolutionDir)BuildInstallerPackage.py" --cwd "$(SolutionDir.TrimEnd("\"))" --nowait --appendix "_AlRilma" || (echo WARNING: Python not found, skipping installer content packaging build step. &amp;&amp; exit 0))</Command>
     </PreBuildEvent>
     <ResourceCompile>
       <PreprocessorDefinitions>CSVE_ALRILMA_BUILD;%(PreprocessorDefinitions)</PreprocessorDefinitions>
