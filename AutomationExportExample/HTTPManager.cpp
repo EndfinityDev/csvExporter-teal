@@ -209,7 +209,10 @@ HttpResult HTTPManager::Execute(const std::string& urlHost, const std::string& u
 				result.status = static_cast<int>(statusCode);
 			}
 
-			// Read the complete response body
+			// Read the complete response body, capped at MAX_RESPONSE_BODY_SIZE so a
+			// hostile or misbehaving server cannot exhaust memory. Exceeding the cap
+			// is treated as a transport failure with an empty body.
+			static const size_t MAX_RESPONSE_BODY_SIZE = 10 * 1024 * 1024; // 10 MB
 			for (;;)
 			{
 				DWORD available = 0;
@@ -224,9 +227,26 @@ HttpResult HTTPManager::Execute(const std::string& urlHost, const std::string& u
 					break;
 				}
 
-				std::vector<char> buffer(available);
+				if (result.body.size() >= MAX_RESPONSE_BODY_SIZE)
+				{
+					result.transportOk = false;
+					result.error = "Response body exceeds the maximum size of " +
+						std::to_string(MAX_RESPONSE_BODY_SIZE) + " bytes";
+					break;
+				}
+
+				// Never read more than the remaining budget, so a single huge chunk
+				// cannot allocate more than the cap either
+				size_t toRead = available;
+				size_t remaining = MAX_RESPONSE_BODY_SIZE - result.body.size();
+				if (toRead > remaining)
+				{
+					toRead = remaining;
+				}
+
+				std::vector<char> buffer(toRead);
 				DWORD bytesRead = 0;
-				if (!WinHttpReadData(request, &buffer[0], available, &bytesRead))
+				if (!WinHttpReadData(request, &buffer[0], static_cast<DWORD>(toRead), &bytesRead))
 				{
 					result.transportOk = false;
 					result.error = "Failed to read response data (error " + std::to_string(GetLastError()) + ")";
