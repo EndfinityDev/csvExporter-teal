@@ -1,323 +1,88 @@
-# AGENTS.md — AI Agent Guide for CSVExporter Teal
+# AGENTS.md — CSVExporter Teal
 
-## Project Overview
+Windows-only DLL plugin for **Automation: The Car Company Tycoon Game** that exports car data to CSV/JSON/JSONL/XML. Fork of csvExporter 2 → ExporterSDK (Camshaft Software). The game loads the DLL via the `AuCarExportDLL` C interface.
 
-CSVExporter Teal is a Windows-only DLL plugin for **Automation: The Car Company Tycoon Game** that exports car data to CSV, JSON, or XML files. It is a fork of [CSVExporter 2](https://github.com/EndfinityDev/csvExporter), which itself derives from Camshaft Software's [ExporterSDK](https://github.com/AutomationStaff/ExporterSDK).
+## Hard Rules (violating these breaks builds or game compatibility)
 
-The game loads the DLL at runtime via the `AuCarExportDLL` C interface defined in `Include/AuCarExportDLL.h`. There are two variants of this interface: one for the current game version ("Terso+") and one for the older "Al-Rilma" version, selected at compile time via the `CSVE_ALRILMA_BUILD` preprocessor define.
+1. **No C++17.** csvExporter uses toolset v142 without `/std:c++17`. Forbidden: `inline` variables, structured bindings, `std::any/optional/variant/string_view`, `if constexpr`. Use `static const` instead of `inline` vars.
+2. **Never modify `Include/`.** Shared with the game's source; changes break compatibility.
+3. **PCH rules:** every `.cpp` in `AutomationExportExample/` must have `#include "stdafx.h"` as its absolute first include; no `.h` file may include `stdafx.h`. New `.cpp` files must also be added to `AutomationExportExample.vcxproj`.
+4. **Tab indentation** in all C++ files. If an edit diff looks suspicious, check raw bytes — find/replace tools have corrupted tabs before.
+5. **No `windows.h` macro names** as identifiers (`ERROR`, `WARNING`, `min`, `max`...). Logger uses `LoggerLevel::Error`, not `ERROR`.
+6. **Two build configs must stay green:** `Release|x64` (Terso+) and `Release_AlRilma|x64` (Al-Rilma), selected by the `CSVE_ALRILMA_BUILD` define. Interface difference: Terso+ `AddExhaust` has an extra `endsInOutlet` param.
+7. **Never push without explicit user permission.** Work on `main`; remote is `origin` → `https://github.com/EndfinityDev/csvExporter-teal.git`.
 
----
+## Build
 
-## Repository Layout
-
-```
-csvExporter.sln                  # Visual Studio solution (2 projects)
-AutomationExportExample/         # Main DLL project (csvExporter_teal_x64.dll)
-  AutomationExportExample.vcxproj
-  dllmain.cpp                    # Implements the AuCarExportDLL interface functions
-  ExportManager.h/.cpp           # Core export logic (singleton AuExpManager)
-  CSVManager.h/.cpp              # CSV file writing (header matching, row output, RFC 4180 quoting)
-  JsonManager.h/.cpp             # JSON file export manager (also provides SerializeLuaDataEntry)
-  JsonLinesManager.h/.cpp        # JSON Lines (.jsonl) file export manager
-  XmlManager.h/.cpp              # XML file export manager
-  ExportCustomParams.h           # Custom string/bool param structs + prefs serialization
-  ExportCustomParamsManager.h/.cpp  # Loads .ExportParams JSON files from user data dir
-  ExportPrefs.h                  # Loads/saves exporter preferences from AppData (versioned migration V0→V1→V2→V3; V3 adds WriteUTF8BOM)
-  Logger.h/.cpp                  # File logger with rotation (singleton, 1MB limit, keeps 5 backups)
-  UiTranslations.h/.cpp          # UI localization system (embedded JSON, fallback chain)
-  ExportManifest.h/.cpp          # Export history tracking (last 100 exports in manifest.json)
-  PreviewSettings.h/.cpp         # Configurable preview camera/image settings
-  LuaDataHeader.h/.cpp           # Lua header parsing (includes per-column Precision field)
-  DataType.h/.cpp                # Data type enums and mapping tables (float, string, integer, boolean, datetime)
-  HTTPManager.h/.cpp             # HTTP/HTTPS requests (Windows-native WinHTTP/SChannel, no bundled TLS)
-  JSONFileManager.h/.cpp         # JSON file loading utilities
-  VersionChecker.h/.cpp          # Checks GitHub for newer releases
-  BuildDate.h                    # Compile-time date constant used as version number
-  Image.h/.cpp                   # Image processing for preview textures
-  DDSHeader.h/.cpp               # DDS texture format handling
-  FileUtils.h                    # File utility helpers
-  Resources/                     # Bundled default Lua/dataset/translation/UI-translation files
-  csvExporter.rc                 # Win32 resource script
-  stdafx.h/.cpp                  # Precompiled header
-Installer/                       # Installer EXE project (Installer_x64.exe)
-  Installer.vcxproj
-  Main.cpp                       # Win32 GUI installer (finds game folder, extracts DLLs)
-  InstallationManager.h/.cpp     # ZIP extraction from embedded resources
-  GameLocationManager.h          # Steam registry-based game folder detection
-  RegistryManager.h              # Windows registry helpers
-  resource.h / resource.rc       # Embeds binaries.zip and userfiles.zip as resources
-Shared/                          # Header-only utilities shared between projects
-  StringUtils.h
-  StringConverter.h              # UTF-8 <-> UTF-16 conversion via WinAPI
-  DirectoryManager.h
-  MessageBoxManager.h
-Include/                         # Game API headers (DO NOT MODIFY — shared with game)
-  AuCarExport.h
-  AuCarExportDLL.h               # Terso+ interface (version 32)
-  AuCarExport_AlRilma.h
-  AuCarExportDLL_AlRilma.h
-thirdparty/                      # Vendored dependencies (no external fetch needed)
-  nlohmann/json/                 # JSON parsing
-  richgel999/miniz/             # ZIP compression (used by Installer)
-Example_UserFiles/               # Example user customization files shipped with distribution
-Docs/                            # ReadMe.txt distributed to users
-PropertySheets/                  # MSBuild property sheets
-  LocalSecrets.props.example     # Template for optional build secrets (not required)
-BuildPackage.py                  # Interactive script: packages final distribution files
-BuildInstallerPackage.py         # Non-interactive: creates binaries.zip/userfiles.zip for installer
-BuildSolution.py                 # Convenience script: builds Release x64
-```
-
----
-
-## Build System
-
-### Toolchain
-
-- **Visual Studio 2022** with MSBuild
-- **csvExporter project**: Platform toolset **v142** (VS 2019), no C++17 (`/std:c++17` is NOT enabled)
-- **Installer project**: Platform toolset **v143** (VS 2022)
-- **Python** (`py` launcher on PATH): Required for packaging scripts; build skips packaging if absent
-
-### Solution Configurations
-
-| Configuration | Purpose |
-|---|---|
-| `Release\|x64` | Optimized build |
-| `Release_AlRilma\|x64` | Optimized build for Al-Rilma game version |
-| `Debug\|x64` | Debug build |
-| `Debug_AlRilma\|x64` | Debug build for Al-Rilma game version |
-
-All configurations build for x64 with the full feature set (HTTPS, version checking).
-
-### Building from Command Line
-
-MSBuild path (adjust to your VS installation):
 ```powershell
-K:\VisualStudio\MSBuild\Current\Bin\MSBuild.exe csvExporter.sln /p:Configuration=Release /p:Platform=x64 /v:minimal /nologo
+K:\VisualStudio\MSBuild\Current\Bin\MSBuild.exe D:\Kitchen\csvExporter-teal\csvExporter.sln /p:Configuration=Release /p:Platform=x64 /v:minimal /nologo
+# and again with Configuration=Release_AlRilma
 ```
 
-**Important**: When invoking MSBuild directly on a `.vcxproj` (not the `.sln`), you must pass `/p:SolutionDir=<path-to-solution-dir>` explicitly, or include/library paths will resolve incorrectly.
-
-### Output Locations
+- Python 3 (`py` on PATH) is needed for packaging; the build skips packaging if absent.
+- Building a bare `.vcxproj` requires `/p:SolutionDir=<dir>`; building the `.sln` does not.
+- Installer project uses v143 but is kept C++14-consistent with the DLL.
 
 | Artifact | Path |
 |---|---|
-| DLL (Terso+) | `Builds\Release\csvExporter_teal_x64.dll` |
-| DLL (Al-Rilma) | `Builds\Release_AlRilma\csvExporter_teal_x64.dll` |
-| Installer EXEs | `Builds\Installer\{Release,Release_AlRilma}\Installer_x64.exe` |
-| Distribution (Terso+) | `Builds\.Distribution\csvExporter_teal.zip`, `csvExporter_teal_Installer_x64.exe` |
-| Distribution (Al-Rilma) | `Builds\.Distribution_AlRilma\csvExporter_teal_AlRilma.zip`, `csvExporter_teal_Installer_x64_AlRilma.exe` |
+| DLL | `Builds\Release{,_AlRilma}\csvExporter_teal_x64.dll` |
+| Installer EXE | `Builds\Installer\{Release,Release_AlRilma}\Installer_x64.exe` |
+| Distribution ZIP + EXE | `Builds\.Distribution\` and `Builds\.Distribution_AlRilma\` |
 
-### Distribution Packaging Flow
+### Packaging
 
-1. Build csvExporter for the desired game version (`Release` or `Release_AlRilma`)
-2. Build Installer — its pre-build step runs `BuildInstallerPackage.py`, which creates `binaries.zip` (containing `csvExporter_teal_x64.dll`) and `userfiles.zip` (example files) in `Builds\.Distribution{appendix}\Installer\`. These get compiled into the Installer EXE as Win32 resources.
-3. Run `BuildPackage.py` interactively (select 1 for Terso+, 2 for Al-Rilma) — creates the manual-install ZIP and copies the Installer EXE into the distribution folder.
-
-To produce all 4 distribution files non-interactively:
 ```powershell
-echo "1" | py BuildPackage.py   # Terso+
-echo "2" | py BuildPackage.py   # Al-Rilma
+'1' | py BuildPackage.py   # Terso+ distribution
+'2' | py BuildPackage.py   # Al-Rilma distribution
 ```
 
----
+Installer pre-build step (`BuildInstallerPackage.py`) creates `binaries.zip`/`userfiles.zip` embedded into the EXE. After any DLL change, regenerate all 4 distribution artifacts.
 
-## Architecture & Key Concepts
+## Architecture
 
-### Plugin Interface
+- **`dllmain.cpp`** — exported interface functions (`extern "C"`, version 32); delegates to **`AuExpManager`** (`ExportManager.h/.cpp`), a singleton created in `BeginExport`, destroyed in `FreeAllData`. All export state lives there.
+- **Export lifecycle:** game queries name/version/params → `BeginExport` → data fed (`AddLuaFloatData`, `AddLuaStringData`, `AddLuaFiles`, `AddPreviewImage`) → `EndExport` → poll `IsExportInProgress` → `FreeAllData`.
+- **Output managers:** `CSVManager`, `JsonManager`, `JsonLinesManager`, `XmlManager` — constructed by `ExportManager::BuildSingleFile()`. All support appending multiple cars; `m_RequireSameCSVHeader` gates header validation (`CheckSameHeader()` in JSON/JSONL/XML managers shows a `MessageBoxManager` error on mismatch).
+- **`FileUtils.h`** — shared encoding helpers: `ReadTextFile`, `WriteTextFile`, `DetectTextFileEncoding` (see Encoding).
+- **User data:** `%LOCALAPPDATA%\AutomationGame\CSVExporter Teal\` — `Exports\`, `UserFiles\` (Lua/datasets/translations, `.ExportParams\` custom params, `Exports\manifest.json` history), `.ExportPrefs\CSVExporterTeal.prefs` (versioned migration V0→V3), `PreviewSettings.json` (auto-created with defaults).
+- **UI strings:** `UiTranslations` loads embedded `Resources/ui_translations.json` (resource 104); languages EN/DE/FR/RU/ZH, fallback chain to English then hardcoded default in `dllmain.cpp`.
+- **Logging:** `Logger` singleton, 1 MB rotation ×5 backups. Logs: `CSVExporterTeal.log`, `-PreInit.log`, `-VersionCheck.log` in the AppData root.
+- **Networking:** `HTTPManager` (native WinHTTP/SChannel, 10 MB body cap) used by `VersionChecker`. No bundled TLS library.
+- **Vendored deps:** `thirdparty/nlohmann/json`, `thirdparty/richgel999/miniz`. No external fetch.
 
-The DLL exports functions declared in `Include/AuCarExportDLL.h` using `__declspec(dllexport)` and `extern "C"` linkage. The game calls these in a specific order during export. The interface version (`AUCAREXPORT_DLL_INTERFACE_VERSION = 32`) must match what the game expects.
+## Encoding Rules
 
-Two header variants exist:
-- `AuCarExportDLL.h` — Terso+ (current game)
-- `AuCarExportDLL_AlRilma.h` — Al-Rilma (older game), selected via `CSVE_ALRILMA_BUILD`
+- **New files:** `WriteUTF8BOM` bool (default **off**, prefs V3). Off → UTF-8 without BOM (csvExporter 2 format). On → UTF-8 with BOM (Excel-safe). Applies to CSV and XML only; JSON/JSONL are always UTF-8 without BOM. UTF-16 LE is **never** written to new files.
+- **Appending:** existing file's encoding wins, detected by `DetectTextFileEncoding`: BOM → UTF-8 with BOM; >25% NUL bytes in first 8 KiB → UTF-16 LE (legacy); else → UTF-8.
+- **Known limitation (accepted):** UTF-16 LE files that are almost entirely CJK have few NUL bytes and misdetect as UTF-8.
 
-Key difference: `AddExhaust` has an extra `endsInOutlet` parameter in Terso+.
+## Key Source Layout
 
-### Export Lifecycle
-
-1. Game calls `GetExporterName`, `GetExporterVersion`, `GetRequiredStringDataCount/Data`, `GetRequiredBoolDataCount/Data` to populate the UI
-2. User clicks Export → `BeginExport` is called
-3. Game feeds data: `AddLuaFloatData`, `AddLuaStringData`, `AddLuaFiles`, `AddPreviewImage`, etc.
-4. `EndExport` — finalize and write files
-5. `IsExportInProgress` — polled until false (for async operations)
-6. `FreeAllData` — cleanup
-
-### Singleton Pattern
-
-`AuExpManager` is a singleton created in `BeginExport` and destroyed in `FreeAllData`. All state lives in this class. Access via `AuExpManager::GetInstance()`.
-
-### User Data Directories
-
-- **AppData root**: `%LOCALAPPDATA%\AutomationGame\CSVExporter Teal\`
-- **Exports**: `{AppData}\Exports\`
-- **User files**: `{AppData}\UserFiles\` (Lua scripts, datasets, translations)
-- **Custom params**: `{AppData}\UserFiles\.ExportParams\` (JSON files defining custom export parameters)
-- **Preferences**: `{AppData}\.ExportPrefs\` (saved parameter values)
-
-Constants are defined in `ExportManager.cpp`:
-- `AuExpManager::APPDATA_EXPORTER_DIR` = `L"\\CSVExporter Teal\\"`
-- `AuExpManager::APPDATA_EXPORTER_PREFS_DIR` = `L".ExportPrefs\\"`
-
-### Custom Parameters System
-
-Users can define custom string/boolean export parameters via JSON files in `.ExportParams\`. These are loaded by `ExportCustomParamsManager::LoadParameterJSONs()` and displayed alongside built-in parameters. Parameter values can optionally be fetched from the web. Preferences for these params are saved/loaded via `ExportCustomStringParamPrefs` and `ExportCustomBoolParamPrefs` in `ExportCustomParams.h`.
-
-### Version Checking
-
-`VersionChecker.cpp` queries the GitHub API for the latest release. Uses `HTTPManager` for HTTP requests (Windows-native WinHTTP with SChannel TLS). Log file: `CSVExporterTeal-VersionCheck.log`.
-
-### Logging
-
-`Logger` is a singleton with automatic log rotation. The main log rotates at 1MB, keeping up to 5 backup files (`.log.1` through `.log.5`). PreInit and VersionCheck logs are excluded from rotation. Multiple log files are used:
-- `CSVExporterTeal.log` — main export log (with rotation)
-- `CSVExporterTeal-PreInit.log` — pre-initialization logging (UI parameter gathering)
-- `CSVExporterTeal-VersionCheck.log` — version check logging
-
-Log levels use `LoggerLevel` enum (`Debug`, `Info`, `Warning`, `Error`) — note these were renamed from `DEBUG`/`INFO`/`WARNING`/`ERROR` to avoid collisions with Windows API macros defined in `windows.h`.
-
-### Output Formats
-
-The exporter supports four output formats selected via the `OutputFormat` string parameter:
-- **CSV** — RFC 4180 compliant quoting for values containing commas, quotes, or newlines. Each export overwrites the file (or appends rows if "Require Same Header" is enabled).
-- **JSON** — Pretty-printed with 2-space indentation via `JsonManager`. Files are JSON **arrays** of car entries. When exporting to an existing file, new cars are appended as additional array elements rather than overwriting. Each car entry has `car_name`, `exporter_version`, `export_format`, and a `data` array of `{header, lua_name, value, type}` objects.
-- **JSONL** (JSON Lines) — One compact car entry per line via `JsonLinesManager`, same entry structure as JSON. Appends add a new line. The data-entry serializer is shared with `JsonManager` via the free function `SerializeLuaDataEntry()`.
-- **XML** — Proper XML declaration with `<cars>` root element via `XmlManager`. New files get a full `<?xml ...?><cars>...</cars>` wrapper. Existing files have new `<car>` elements inserted before the closing `</cars>` tag. Each `<car>` element has `name`, `exporter_version`, and `export_format` attributes, with child `<data key="..." type="...">` elements.
-
-**CSV/XML file encoding**: controlled by the `WriteUTF8BOM` boolean parameter (`ExporterBoolData_WriteUTF8BOM`, default **off**, prefs V3). When enabled, CSV and XML files are written as UTF-8 **with** BOM (Excel-safe for non-ASCII text); when disabled (the default), they are written as UTF-8 **without** BOM — the original csvExporter 2 format. JSON/JSONL are always UTF-8 without BOM. Appending to an existing file always matches the existing file's encoding, detected by `FileUtils::DetectTextFileEncoding` (leading `EF BB BF` → UTF-8 with BOM; more than 25% NUL bytes in the first 8 KiB → UTF-16 LE legacy file; otherwise → UTF-8 without BOM). The shared helpers live in `FileUtils.h` (`ReadTextFile`, `WriteTextFile`, `DetectTextFileEncoding`). Known limitation: a UTF-16 LE file whose content is almost entirely CJK (no ASCII) has few NUL bytes and is misdetected as UTF-8.
-
-### Multi-Car Append & Header Validation
-
-All four output formats support appending multiple cars to the same file. The `m_RequireSameCSVHeader` boolean (set from the game's "Require Same Header" checkbox) controls whether header validation is performed when writing to an existing file:
-
-- **CSV**: Already had this behavior — validates that column headers match before appending rows.
-- **JSON**: `JsonManager::CheckSameHeader()` reads the existing JSON array, extracts `lua_name` fields from `existingArray[0]["data"]`, and compares against the current export's headers. Shows a `MessageBoxManager` error dialog on mismatch.
-- **JSONL**: `JsonLinesManager::CheckSameHeader()` parses the first line as JSON and compares its `data[].lua_name` sequence against the current export's headers. Shows a `MessageBoxManager` error dialog on mismatch.
-- **XML**: `XmlManager::CheckSameHeader()` parses `key="..."` attributes from the first `<car>` block's `<data>` elements using line-by-line parsing, and compares against the current export's headers. Shows a `MessageBoxManager` error dialog on mismatch.
-
-`JsonManager`, `JsonLinesManager` and `XmlManager` receive the `requireSameHeader` flag via their constructors:
-```cpp
-JsonManager(std::wstring filepath, bool prettyPrint, bool requireSameHeader);
-JsonLinesManager(std::wstring filepath, bool requireSameHeader);
-XmlManager(std::wstring filepath, bool prettyPrint, bool requireSameHeader);
+```
+AutomationExportExample/   DLL project (csvExporter_teal_x64.dll)
+  ExportManager.h/.cpp     core logic, singleton, user dirs, filename templates {car_name}/{date}/{time}/{datetime}
+  CSVManager.*  JsonManager.*  JsonLinesManager.*  XmlManager.*   four output formats
+  ExportPrefs.h            prefs V0→V3 migration
+  FileUtils.h              text file encoding helpers
+  Resources/               default Lua/datasets/translations (ui_translations.json embedded via csvExporter.rc)
+Installer/                 installer EXE project
+Shared/                    StringUtils.h, StringConverter.h, DirectoryManager.h, MessageBoxManager.h (header-only)
+Include/                   game API headers — DO NOT MODIFY
 ```
 
-The wiring happens in `ExportManager::BuildSingleFile()`:
-```cpp
-JsonManager jsonManager(..., true, m_RequireSameCSVHeader);
-JsonLinesManager jsonLinesManager(..., m_RequireSameCSVHeader);
-XmlManager xmlManager(..., true, m_RequireSameCSVHeader);
-```
+## Testing
 
-### Filename Templates
+No automated test suite. Manual loop:
 
-The File Name parameter supports placeholder templates, expanded in `AuExpManager::Init()` before illegal-character sanitization: `{car_name}`, `{date}` (YYYY-MM-DD), `{time}` (HH-MM-SS) and `{datetime}` (date + space + time). Expansion uses `StringUtils::ReplaceAll` (Shared/StringUtils.h).
+1. Build both Release configs.
+2. Copy DLL to `[Steam]\steamapps\common\Automation\UE427\AutomationGame\Content\ExportPlugins\`.
+3. Export in-game; inspect `%LOCALAPPDATA%\AutomationGame\CSVExporter Teal\` output and logs.
+4. Append test: export two cars to the same file; verify both entries and header-mismatch error dialog when "Require Same Header" is on.
 
-### Export Manifest
+For logic-level checks (e.g. `FileUtils.h`), compile a standalone harness with `cl /I AutomationExportExample /I Shared` under `C:\Users\MAN-MADE\AppData\Local\Temp\opencode\`.
 
-`ExportManifest` records each export to `{AppData}\UserFiles\Exports\manifest.json`. Stores the last 100 exports with car name, file path, ISO 8601 timestamp, exporter version, locale, and output format.
+## Release
 
-### Preview Settings
-
-`PreviewSettings` loads configurable preview image parameters from `{AppData}\PreviewSettings.json`:
-- Width (default 500), Height (default 281), FOV (default 17.0)
-- CameraDistanceMultiplier (default 3.5), CameraHeightMultiplier (default 0.5)
-
-Settings are cached on first load but re-read each export for live updates. If the settings file doesn't exist or fails to parse, defaults are automatically written to disk so users can discover and edit the file.
-
-### UI Localization
-
-`UiTranslations` provides localized labels/tooltips for the plugin UI. Translations are loaded from an embedded JSON resource (`IDR_UI_TRANSLATIONS_FILE = 104`). Supports English, German, French, Russian, Chinese with fallback chain: requested language → English → default string.
-
----
-
-## Known Constraints & Gotchas
-
-### No C++17
-
-The csvExporter project uses toolset v142 without `/std:c++17`. Do NOT use:
-- `inline` variables (requires C++17) — use `static const` instead
-- Structured bindings
-- `std::any`, `std::optional`, `std::variant`, `std::string_view`
-- If-constexpr or other C++17 language features
-
-The Installer project uses v143 but should be kept consistent.
-
-### Windows API Macro Collisions
-
-`windows.h` (included via `stdafx.h`) defines macros like `ERROR`, `WARNING`, `min`, `max`, etc. Never use these as enum values, variable names, or identifiers in code that includes `stdafx.h`. For example, the logger enum uses `LoggerLevel::Error` not `LoggerLevel::ERROR`.
-
-### Tab Indentation
-
-All C++ source files use **tabs** for indentation. The `single_find_and_replace` tool has historically corrupted tab-indented files by introducing extra whitespace during replacements. After any edit to a `.cpp` or `.h` file, verify indentation is correct by inspecting raw bytes if the diff looks suspicious.
-
-### Static Globals in Headers
-
-Several headers define `static const` globals (e.g., `LOGGER_PATH` in `Logger.h`, `CSVDataTypeMap` in `DataType.h`, `JSONSchemaResultTypeMap` in `ExportPrefs.h`). These create duplicate copies per translation unit. Without C++17 `inline`, the proper fix would be moving definitions to `.cpp` files with `extern` declarations, but this has not been done. COMDAT folding handles deduplication in practice for these small constants.
-
-### Precompiled Headers
-
-The csvExporter project uses precompiled headers (`stdafx.h`). Rules:
-- All `.cpp` files must have `#include "stdafx.h"` as their **absolute first** include line
-- Header files (`.h`) included by those `.cpp` files must **NOT** re-include `stdafx.h` — this breaks the PCH mechanism
-- New `.cpp` files must either use `#include "stdafx.h"` as their first include or be configured to skip PCH in the `.vcxproj`
-
-### Pre-existing Indentation Issues in ExportManager.h
-
-`ExportManager.h` has some pre-existing indentation inconsistencies (extra tabs on certain member declarations like `m_FileName`, `m_Delimiter`, and the `m_OutputFormat` comment). These are cosmetic and don't affect compilation, but be aware when editing near those lines.
-
-### Include/AuCarExportDLL.h Must Not Be Modified
-
-These headers are shared with the game's source code. Changing them will break compatibility.
-
----
-
-## Common Tasks
-
-### Adding a New Source File
-
-1. Add the `.cpp` and `.h` files to `AutomationExportExample/`
-2. The `.h` file must NOT include `stdafx.h` — only the `.cpp` file should
-3. The `.cpp` file must have `#include "stdafx.h"` as its first include line
-4. Add them to `AutomationExportExample.vcxproj` in the appropriate `<ItemGroup>`:
-   ```xml
-   <ClCompile Include="YourFile.cpp" />
-   <ClInclude Include="YourFile.h" />
-   ```
-5. If the `.cpp` doesn't need PCH, add a `<PrecompiledHeader>` override like `dllmain.cpp` has
-6. Rebuild both release configurations (`Release|x64` and `Release_AlRilma|x64`) to verify
-
-### Modifying the Plugin Interface Behavior
-
-The exported functions live in `dllmain.cpp`. The actual work is delegated to `AuExpManager` (in `ExportManager.h/.cpp`). Most changes will be in `ExportManager.cpp`.
-
-### Testing Changes
-
-There is no automated test suite. To test:
-1. Build the DLL
-2. Copy it to `[Steam]\steamapps\common\Automation\UE427\AutomationGame\Content\ExportPlugins\`
-3. Launch Automation and export a car
-4. Check `%LOCALAPPDATA%\AutomationGame\CSVExporter Teal\` for output and logs
-
-To test multi-car append behavior:
-1. Export a car to a specific filename with JSON or XML format
-2. Export a second car to the same filename
-3. Verify the output file contains both cars (JSON array should have 2 elements; XML should have 2 `<car>` blocks inside `<cars>`)
-4. Test header mismatch: change the Lua script between exports and verify the error dialog appears when "Require Same Header" is checked
-
-### Creating a Release
-
-1. Build both release configurations (`Release|x64` and `Release_AlRilma|x64`)
-2. Run `BuildPackage.py` for both variants
-3. Verify 2 files in each of `Builds\.Distribution\` and `Builds\.Distribution_AlRilma\`
-4. Create a GitHub release with the distribution files attached
-
----
-
-## Git Workflow
-
-- **Main branch**: `main` on `https://github.com/EndfinityDev/csvExporter-teal.git`
-- **Remote**: `origin`
-- Commit messages should describe what changed and why
-- Always verify builds succeed before pushing
+1. Build both configs; run `BuildPackage.py` for 1 and 2.
+2. Verify 2 files in each `Builds\.Distribution*\` folder.
+3. Attach to a GitHub release. Note: existing tag `v1.4` is immutable — use a new version tag for new releases.
