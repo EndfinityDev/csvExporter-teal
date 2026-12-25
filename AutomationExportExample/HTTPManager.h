@@ -29,6 +29,8 @@ public:
 	// Low-level GET. Thread-safe: every call creates and closes its own handles,
 	// no shared state. Performs no logging - callers provide their own.
 	// urlHost is "scheme://host[:port]" (scheme optional, defaults to http).
+	// includeAPIKey=true marks the request as a version check: it adds the
+	// X-Exporter-Version header (and X-API-Key when CSVE_HTTP_API_KEY is defined).
 	static HttpResult Execute(const std::string& urlHost, const std::string& urlPath, const HttpParams& params = HttpParams(),
 							bool includeAPIKey = false, int timeoutSeconds = 5);
 

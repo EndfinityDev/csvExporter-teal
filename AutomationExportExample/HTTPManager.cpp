@@ -3,6 +3,7 @@
 
 #include <winhttp.h>
 
+#include "BuildDate.h"
 #include "Logger.h"
 #include "StringConverter.h"
 
@@ -186,12 +187,15 @@ HttpResult HTTPManager::Execute(const std::string& urlHost, const std::string& u
 		WinHttpSetOption(request, WINHTTP_OPTION_RECEIVE_TIMEOUT, &timeoutMs, sizeof(timeoutMs));
 
 		std::wstring requestHeaders = std::wstring(L"User-Agent: ") + CSVE_HTTP_USER_AGENT_W + L"\r\nConnection: close\r\n";
-#ifdef CSVE_HTTP_API_KEY
 		if (includeAPIKey)
 		{
+			// Marks the request as a version check. The version header is sent even when
+			// CSVE_HTTP_API_KEY is not defined (LocalSecrets.props is optional).
+			requestHeaders += L"X-Exporter-Version: " + std::to_wstring(BUILD_DATE_INT) + L"\r\n";
+#ifdef CSVE_HTTP_API_KEY
 			requestHeaders += L"X-API-Key: " + StringConverter::to_wstring(CSVE_HTTP_API_KEY) + L"\r\n";
-		}
 #endif
+		}
 		WinHttpAddRequestHeaders(request, requestHeaders.c_str(),
 			static_cast<DWORD>(requestHeaders.size()), WINHTTP_ADDREQ_FLAG_ADD);
 
