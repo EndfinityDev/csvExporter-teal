@@ -191,7 +191,7 @@ The exporter can generate a preview screenshot of each car during export. The ca
 field of view, and image resolution are configurable via a JSON settings file that is
 automatically created on first use at:
 
-`C:\Users\[USER]\AppData\Local\AutomationGame\CSVExporter Teal\.PreviewSettings.json`
+`C:\Users\[USER]\AppData\Local\AutomationGame\CSVExporter Teal\PreviewSettings.json`
 
 | Setting | Default | Description |
 |---------|---------|-------------|

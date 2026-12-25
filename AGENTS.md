@@ -220,7 +220,7 @@ The File Name parameter supports placeholder templates, expanded in `AuExpManage
 
 ### Preview Settings
 
-`PreviewSettings` loads configurable preview image parameters from `{AppData}\.PreviewSettings.json`:
+`PreviewSettings` loads configurable preview image parameters from `{AppData}\PreviewSettings.json`:
 - Width (default 500), Height (default 281), FOV (default 17.0)
 - CameraDistanceMultiplier (default 3.5), CameraHeightMultiplier (default 0.5)
 

@@ -46,7 +46,7 @@ Values are available in Lua as ExportParameters.StringParameters.luaName and Exp
 
 Preview image settings:
 The exporter can generate a preview screenshot of each car during export. The camera position, field of view, and image resolution are configurable via a JSON settings file that is automatically created on first use at:
-"C:\Users\[USER]\AppData\Local\AutomationGame\CSVExporter Teal\.PreviewSettings.json"
+"C:\Users\[USER]\AppData\Local\AutomationGame\CSVExporter Teal\PreviewSettings.json"
 Available settings (edit between exports; changes take effect immediately):
 - Width (default 500): Preview image width in pixels;
 - Height (default 281): Preview image height in pixels;

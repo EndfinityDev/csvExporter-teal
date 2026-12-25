@@ -18,14 +18,34 @@ PreviewSettings PreviewSettings::LoadFromFile()
 	if (SHGetFolderPathW(0, CSIDL_LOCAL_APPDATA, 0, SHGFP_TYPE_CURRENT, path) == S_OK)
 	{
 		std::wstring prefsDir = path + AuExpManager::APPDATA_EXPORTER_DIR;
-		settingsFile = prefsDir + L"\\.PreviewSettings.json";
+		settingsFile = prefsDir + L"\\PreviewSettings.json";
 	}
 	else
 	{
 		return s_CachedSettings;
 	}
 
+	// One-time migration: rename the legacy dot-prefixed file so existing user
+	// customizations carry over instead of being reset to defaults
 	WIN32_FILE_ATTRIBUTE_DATA attrData;
+	if (!GetFileAttributesExW(settingsFile.c_str(), GetFileExInfoStandard, &attrData))
+	{
+		std::wstring legacyFile = std::wstring(path) + AuExpManager::APPDATA_EXPORTER_DIR + L"\\.PreviewSettings.json";
+		DWORD legacyAttr = GetFileAttributesW(legacyFile.c_str());
+		if (legacyAttr != INVALID_FILE_ATTRIBUTES && !(legacyAttr & FILE_ATTRIBUTE_DIRECTORY))
+		{
+			if (MoveFileW(legacyFile.c_str(), settingsFile.c_str()))
+			{
+				Logger::GetLogger()->Log(L"[PreviewSettings] Migrated legacy settings file: " + legacyFile);
+			}
+			else
+			{
+				Logger::GetLogger()->Log(L"[PreviewSettings] Failed to migrate legacy settings file: " + legacyFile
+					+ L" (error " + std::to_wstring(GetLastError()) + L")");
+			}
+		}
+	}
+
 	if (GetFileAttributesExW(settingsFile.c_str(), GetFileExInfoStandard, &attrData))
 	{
 		//File exists: re-parse it when it has changed since the last load, so user
@@ -88,7 +108,7 @@ bool PreviewSettings::TryWriteToFile(const PreviewSettings& settings)
 		DirectoryManager::TryCreateDirectoryRecursive(prefsDir);
 	}
 
-	std::wstring settingsFile = prefsDir + L"\\.PreviewSettings.json";
+	std::wstring settingsFile = prefsDir + L"\\PreviewSettings.json";
 
 	json j;
 	j["Width"] = settings.Width;
