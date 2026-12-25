@@ -20,7 +20,7 @@
     "auto_open_folder": "Auto-Open Export Folder",
     "auto_open_folder_tooltip": "If checked, automatically opens the Windows Explorer at the export folder after a successful export",
     "write_utf8_bom": "Write CSV/XML as UTF-8 with BOM",
-    "write_utf8_bom_tooltip": "If checked, CSV and XML output files are written as UTF-8 (with BOM) instead of UTF-16 LE. UTF-8 with BOM is compatible with Excel, pandas and most other tools"
+    "write_utf8_bom_tooltip": "If checked, CSV and XML output files are written as UTF-8 with a BOM so Excel detects the encoding correctly. If unchecked, they are written as UTF-8 without a BOM (the original csvExporter 2 format), which is cleaner for scripts and other tools"
   },
   "de": {
     "plugin_name": "CSVExporter Teal",
@@ -43,7 +43,7 @@
     "auto_open_folder": "Exportordner automatisch öffnen",
     "auto_open_folder_tooltip": "Wenn aktiviert, wird der Windows Explorer nach erfolgreichem Export im Exportordner geöffnet.",
     "write_utf8_bom": "CSV/XML als UTF-8 mit BOM schreiben",
-    "write_utf8_bom_tooltip": "Wenn aktiviert, werden CSV- und XML-Dateien als UTF-8 (mit BOM) anstelle von UTF-16 LE geschrieben. UTF-8 mit BOM ist mit Excel, pandas und den meisten anderen Tools kompatibel"
+    "write_utf8_bom_tooltip": "Wenn aktiviert, werden CSV- und XML-Dateien als UTF-8 mit BOM geschrieben, damit Excel die Kodierung korrekt erkennt. Ohne Aktivierung werden sie als UTF-8 ohne BOM (das ursprüngliche csvExporter 2-Format) geschrieben, was für Skripte und andere Tools vorteilhaft ist"
   },
   "fr": {
     "plugin_name": "CSVExporter Teal",
@@ -66,7 +66,7 @@
     "auto_open_folder": "Ouvrir automatiquement le dossier d'export",
     "auto_open_folder_tooltip": "Si coché, ouvre l'Explorateur Windows dans le dossier d'export après un export réussi.",
     "write_utf8_bom": "Écrire CSV/XML en UTF-8 avec BOM",
-    "write_utf8_bom_tooltip": "Si coché, les fichiers CSV et XML sont écrits en UTF-8 (avec BOM) au lieu de UTF-16 LE. UTF-8 avec BOM est compatible avec Excel, pandas et la plupart des autres outils"
+    "write_utf8_bom_tooltip": "Si coché, les fichiers CSV et XML sont écrits en UTF-8 avec un BOM afin qu'Excel détecte correctement l'encodage. S'il n'est pas coché, ils sont écrits en UTF-8 sans BOM (le format d'origine de csvExporter 2), ce qui est plus propre pour les scripts et autres outils"
   },
   "ru": {
     "plugin_name": "CSVExporter Teal",
@@ -89,7 +89,7 @@
     "auto_open_folder": "Автооткрытие папки экспорта",
     "auto_open_folder_tooltip": "Если отмечено, автоматически открывает проводник Windows в папке экспорта после успешного экспорта.",
     "write_utf8_bom": "Запись CSV/XML в UTF-8 с BOM",
-    "write_utf8_bom_tooltip": "Если отмечено, файлы CSV и XML записываются в UTF-8 (с BOM) вместо UTF-16 LE. UTF-8 с BOM совместим с Excel, pandas и большинством других инструментов"
+    "write_utf8_bom_tooltip": "Если отмечено, файлы CSV и XML записываются в UTF-8 с BOM, чтобы Excel правильно распознавал кодировку. Иначе они записываются в UTF-8 без BOM (исходный формат csvExporter 2), что удобнее для скриптов и других инструментов"
   },
   "zh": {
     "plugin_name": "CSVExporter Teal",
@@ -112,6 +112,6 @@
     "auto_open_folder": "自动打开导出文件夹",
     "auto_open_folder_tooltip": "如果勾选，成功导出后自动在资源管理器中打开导出文件夹。",
     "write_utf8_bom": "以 UTF-8（含 BOM）写入 CSV/XML",
-    "write_utf8_bom_tooltip": "如果勾选，CSV 和 XML 输出文件将以 UTF-8（含 BOM）而非 UTF-16 LE 写入。UTF-8（含 BOM）与 Excel、pandas 及大多数其他工具兼容"
+    "write_utf8_bom_tooltip": "如果勾选，CSV 和 XML 输出文件将以带 BOM 的 UTF-8 写入，以便 Excel 正确识别编码；如果不勾选，则写入不带 BOM 的 UTF-8（csvExporter 2 的原始格式），更适合脚本和其他工具"
   }
 }

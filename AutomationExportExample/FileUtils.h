@@ -4,11 +4,36 @@
 #include <fstream>
 #include "StringConverter.h"
 
+// Text file encodings supported by the exporter.
+// New files are only ever written as Utf8WithBom or Utf8; Utf16Le exists solely to
+// preserve the encoding of legacy files when appending to them.
+enum class TextFileEncoding
+{
+	Utf8WithBom, // UTF-8 with a leading BOM (Excel-friendly)
+	Utf8,        // UTF-8 without BOM (the original csvExporter 2 format)
+	Utf16Le      // UTF-16 little-endian (legacy files only)
+};
+
 class FileUtils
 {
 public:
-	// Reads a text file, auto-detecting the encoding:
-	// a leading UTF-8 BOM means UTF-8, otherwise the file is treated as UTF-16LE (legacy format).
+	// Detects the encoding of an existing text file:
+	// a leading UTF-8 BOM means UTF-8 with BOM, a high ratio of NUL bytes means
+	// UTF-16LE (ASCII text in UTF-16LE has a NUL at every other byte position),
+	// everything else is treated as UTF-8 without BOM.
+	static TextFileEncoding DetectTextFileEncoding(const std::wstring& path)
+	{
+		std::ifstream file(path.c_str(), std::ios::in | std::ios::binary);
+		if (!file.is_open())
+			return TextFileEncoding::Utf8;
+
+		std::string bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+		file.close();
+
+		return DetectEncodingFromBytes(bytes);
+	}
+
+	// Reads a text file, auto-detecting the encoding (see DetectTextFileEncoding).
 	static bool ReadTextFile(const std::wstring& path, std::wstring& outContent)
 	{
 		std::ifstream file(path.c_str(), std::ios::in | std::ios::binary);
@@ -19,44 +44,44 @@ public:
 		file.close();
 
 		outContent.clear();
-		if (bytes.size() >= 3 &&
-			(unsigned char)bytes[0] == 0xEF && (unsigned char)bytes[1] == 0xBB && (unsigned char)bytes[2] == 0xBF)
+		switch (DetectEncodingFromBytes(bytes))
 		{
+		case TextFileEncoding::Utf8WithBom:
 			outContent = StringConverter::to_wstring(bytes.substr(3));
-		}
-		else
+			break;
+		case TextFileEncoding::Utf16Le:
 		{
-			// Legacy format: UTF-16LE (wchar_t-sized units, little-endian on Windows)
+			// wchar_t-sized units, little-endian on Windows
 			size_t wcharCount = bytes.size() / sizeof(wchar_t);
 			outContent.assign(reinterpret_cast<const wchar_t*>(bytes.data()), wcharCount);
+			break;
+		}
+		default:
+			outContent = StringConverter::to_wstring(bytes);
+			break;
 		}
 		return true;
 	}
 
-	// Returns true if the file starts with a UTF-8 BOM (EF BB BF)
-	static bool FileStartsWithUtf8Bom(const std::wstring& path)
-	{
-		std::ifstream file(path.c_str(), std::ios::in | std::ios::binary);
-		if (!file.is_open())
-			return false;
-
-		char bom[3] = { 0, 0, 0 };
-		file.read(bom, 3);
-		return file.gcount() == 3 &&
-			(unsigned char)bom[0] == 0xEF && (unsigned char)bom[1] == 0xBB && (unsigned char)bom[2] == 0xBF;
-	}
-
-	// Writes text content. When utf8WithBom is true the file is written as UTF-8
-	// (with a BOM if this is a new file), otherwise as legacy UTF-16LE.
-	static bool WriteTextFile(const std::wstring& path, const std::wstring& content, bool utf8WithBom, bool append)
+	// Writes text content in the given encoding. Utf8WithBom prepends a BOM for new
+	// files (appends never add one). Utf16Le is only used to keep appending to legacy
+	// UTF-16LE files consistent; new files are never written in that encoding.
+	static bool WriteTextFile(const std::wstring& path, const std::wstring& content, TextFileEncoding encoding, bool append)
 	{
 		std::ofstream file(path.c_str(), std::ios::out | std::ios::binary | (append ? std::ios::app : std::ios::trunc));
 		if (!file.is_open())
 			return false;
 
-		if (utf8WithBom)
+		if (encoding == TextFileEncoding::Utf16Le)
 		{
-			if (!append)
+			if (!content.empty())
+			{
+				file.write(reinterpret_cast<const char*>(content.data()), static_cast<std::streamsize>(content.size() * sizeof(wchar_t)));
+			}
+		}
+		else
+		{
+			if (encoding == TextFileEncoding::Utf8WithBom && !append)
 			{
 				file.write("\xEF\xBB\xBF", 3);
 			}
@@ -64,13 +89,6 @@ public:
 			if (!utf8.empty())
 			{
 				file.write(utf8.data(), static_cast<std::streamsize>(utf8.size()));
-			}
-		}
-		else
-		{
-			if (!content.empty())
-			{
-				file.write(reinterpret_cast<const char*>(content.data()), static_cast<std::streamsize>(content.size() * sizeof(wchar_t)));
 			}
 		}
 
@@ -163,5 +181,35 @@ public:
 				*inOutFilename = L"_";
 			}
 		}
+	}
+
+private:
+	// Detects the encoding from already-read file bytes (see DetectTextFileEncoding).
+	static TextFileEncoding DetectEncodingFromBytes(const std::string& bytes)
+	{
+		if (bytes.size() >= 3 &&
+			(unsigned char)bytes[0] == 0xEF && (unsigned char)bytes[1] == 0xBB && (unsigned char)bytes[2] == 0xBF)
+		{
+			return TextFileEncoding::Utf8WithBom;
+		}
+
+		// NUL-byte sniffing: sample up to 8 KiB. ASCII text in UTF-16LE is ~50% NUL
+		// bytes, plain UTF-8 (or ANSI) text is ~0%. A 25% threshold is far above
+		// anything UTF-8 data produces, yet catches UTF-16LE with mixed non-ASCII.
+		if (!bytes.empty())
+		{
+			size_t sampleSize = bytes.size() < 8192 ? bytes.size() : 8192;
+			size_t nulCount = 0;
+			for (size_t i = 0; i < sampleSize; i++)
+			{
+				if ((unsigned char)bytes[i] == 0x00)
+					nulCount++;
+			}
+
+			if (nulCount * 4 > sampleSize)
+				return TextFileEncoding::Utf16Le;
+		}
+
+		return TextFileEncoding::Utf8;
 	}
 };

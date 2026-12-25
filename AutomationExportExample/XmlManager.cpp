@@ -258,8 +258,8 @@ void XmlManager::Save(const std::vector<LuaDataHeader>& luaDataHeaders) const
 		newContent << L"</cars>\n";
 
 		// Rewrite the file, matching the encoding of the existing file
-		bool existingIsUtf8 = FileUtils::FileStartsWithUtf8Bom(m_FilePath);
-		if (!FileUtils::WriteTextFile(m_FilePath, newContent.str(), existingIsUtf8, false))
+		TextFileEncoding existingEncoding = FileUtils::DetectTextFileEncoding(m_FilePath);
+		if (!FileUtils::WriteTextFile(m_FilePath, newContent.str(), existingEncoding, false))
 		{
 			Logger::GetLogger()->Log(L"[XmlManager] Failed to open XML file for writing: " + m_FilePath);
 		}
@@ -283,7 +283,8 @@ void XmlManager::Save(const std::vector<LuaDataHeader>& luaDataHeaders) const
 		// Close root element
 		newContent << L"</cars>\n";
 
-		if (!FileUtils::WriteTextFile(m_FilePath, newContent.str(), m_ExportManager->GetWriteUTF8BOM(), false))
+		TextFileEncoding newFileEncoding = m_ExportManager->GetWriteUTF8BOM() ? TextFileEncoding::Utf8WithBom : TextFileEncoding::Utf8;
+		if (!FileUtils::WriteTextFile(m_FilePath, newContent.str(), newFileEncoding, false))
 		{
 			Logger::GetLogger()->Log(L"[XmlManager] Failed to open XML file for writing: " + m_FilePath);
 		}

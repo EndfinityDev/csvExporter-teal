@@ -174,8 +174,8 @@ void CSVManager::Save(std::vector<LuaDataHeader>& luaDataHeaders) const
 		// Append the data row, matching the encoding of the existing file
 		std::wostringstream rowStreamImpl;
 		WriteData(rowStreamImpl, luaDataHeaders);
-		bool existingIsUtf8 = FileUtils::FileStartsWithUtf8Bom(m_FilePath);
-		if (!FileUtils::WriteTextFile(m_FilePath, rowStreamImpl.str(), existingIsUtf8, true))
+		TextFileEncoding existingEncoding = FileUtils::DetectTextFileEncoding(m_FilePath);
+		if (!FileUtils::WriteTextFile(m_FilePath, rowStreamImpl.str(), existingEncoding, true))
 		{
 			Logger::GetLogger()->Log(L"[CSVManager] Failed to open CSV file for appending: " + m_FilePath);
 		}
@@ -192,7 +192,8 @@ void CSVManager::Save(std::vector<LuaDataHeader>& luaDataHeaders) const
 		std::wostringstream contentStream;
 		WriteHeader(contentStream, headerString);
 		WriteData(contentStream, luaDataHeaders);
-		if (!FileUtils::WriteTextFile(m_FilePath, contentStream.str(), m_ExportManager->GetWriteUTF8BOM(), false))
+		TextFileEncoding newFileEncoding = m_ExportManager->GetWriteUTF8BOM() ? TextFileEncoding::Utf8WithBom : TextFileEncoding::Utf8;
+		if (!FileUtils::WriteTextFile(m_FilePath, contentStream.str(), newFileEncoding, false))
 		{
 			Logger::GetLogger()->Log(L"[CSVManager] Failed to open CSV file for writing: " + m_FilePath);
 		}

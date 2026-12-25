@@ -244,7 +244,7 @@ AuCarExpErrorCode AuCarExportDLL::GetRequiredBoolData(AuCarExpArray<AuCarExpUIBo
 		boolData[ExporterBoolData_AutoOpenFolder].Value = prefs.AutoOpenFolder;
 
 		wcscpy_s(boolData[ExporterBoolData_WriteUTF8BOM].Label, UiTranslations::Get(L"write_utf8_bom", L"Write CSV/XML as UTF-8 with BOM", lang).c_str());
-		wcscpy_s(boolData[ExporterBoolData_WriteUTF8BOM].ToolTip, UiTranslations::Get(L"write_utf8_bom_tooltip", L"If checked, CSV and XML output files are written as UTF-8 (with BOM) instead of UTF-16 LE. UTF-8 with BOM is compatible with Excel, pandas and most other tools").c_str());
+		wcscpy_s(boolData[ExporterBoolData_WriteUTF8BOM].ToolTip, UiTranslations::Get(L"write_utf8_bom_tooltip", L"If checked, CSV and XML output files are written as UTF-8 with a BOM so Excel detects the encoding correctly. If unchecked, they are written as UTF-8 without a BOM (the original csvExporter 2 format), which is cleaner for scripts and other tools").c_str());
 		boolData[ExporterBoolData_WriteUTF8BOM].Value = prefs.WriteUTF8BOM;
 
 

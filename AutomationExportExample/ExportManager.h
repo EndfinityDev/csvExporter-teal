@@ -154,8 +154,9 @@ private:
 	// Auto-open folder after export
 	bool m_AutoOpenFolder = false;
 
-	// Write CSV/XML output as UTF-8 with BOM instead of UTF-16 LE
-	bool m_WriteUTF8BOM = true;
+	// Write CSV/XML output as UTF-8 with BOM. When false (the default), the output
+	// is UTF-8 without BOM — the original csvExporter 2 format
+	bool m_WriteUTF8BOM = false;
 
 public:
 	bool GetRequireSameHeader() const { return m_RequireSameCSVHeader; }

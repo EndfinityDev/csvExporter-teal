@@ -55,7 +55,7 @@ struct ExportPrefs_V2
 	bool AutoOpenFolder = false;
 };
 
-// V3 added WriteUTF8BOM (boolean)
+// V3 added WriteUTF8BOM (boolean, default off: plain UTF-8 without BOM)
 struct ExportPrefs
 {
 	uint8_t Version = CSVE_EXP_PREFS_VERSION;
@@ -67,7 +67,7 @@ struct ExportPrefs
 	wchar_t Locale[CSVE_PREFS_LOCALE_MAX_LENGTH] = L"";
 	wchar_t OutputFormat[16] = L"csv";
 	bool AutoOpenFolder = false;
-	bool WriteUTF8BOM = true;
+	bool WriteUTF8BOM = false;
 
 	static ExportPrefs LoadFromFile()
 	{
@@ -263,7 +263,7 @@ struct ExportPrefs
 		wcscpy_s(prefs.Locale, v2Prefs.Locale);
 		wcscpy_s(prefs.OutputFormat, v2Prefs.OutputFormat);
 		prefs.AutoOpenFolder = v2Prefs.AutoOpenFolder;
-		prefs.WriteUTF8BOM = true;
+		prefs.WriteUTF8BOM = false;
 
 		return prefs;
 	}
