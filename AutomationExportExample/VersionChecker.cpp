@@ -43,46 +43,30 @@ namespace
 	}
 
 	//Self-contained HTTP GET for the version check thread. HTTPManager::Get logs through
-	//the global Logger singleton (dereferencing it without a null check), so it must not
-	//be used from the background thread. Everything here is local: its own client, its
-	//own strings, and the file logging above.
-	std::string VersionCheckHttpGet(const std::string& urlHost, const std::string& urlPath, const httplib::Params& params, bool includeAPIKey)
+	//the global Logger singleton, so the logging-free HTTPManager::Execute is used here
+	//instead. Everything here is local: its own request, its own strings, and the file
+	//logging above.
+	std::string VersionCheckHttpGet(const std::string& urlHost, const std::string& urlPath, const HttpParams& params, bool includeAPIKey)
 	{
 		try
 		{
-			httplib::Client client(urlHost);
-			httplib::Headers headers = {
-				{ "User-Agent", CSVE_HTTP_USER_AGENT },
-				{ "Connection", "close" }
-			};
+			HttpResult result = HTTPManager::Execute(urlHost, urlPath, params, includeAPIKey);
 
-#ifdef CSVE_HTTP_API_KEY
-			if (includeAPIKey)
+			if (result.transportOk)
 			{
-				headers.emplace("X-API-Key", CSVE_HTTP_API_KEY);
-			}
-#endif
-
-			std::string queryString = httplib::append_query_params(urlPath, params);
-
-			client.set_connection_timeout(5, 0);
-			client.set_read_timeout(5, 0);
-
-			auto result = client.Get(queryString, headers);
-			if (result)
-			{
-				if (result->status == 200)
+				if (result.status == 200)
 				{
-					return result->body;
+					return result.body;
 				}
 
 				LogVersionCheck(L"[VersionChecker] Request failed: " + StringConverter::to_wstring(urlHost + urlPath));
-				LogVersionCheck(L"Status: " + std::to_wstring(result->status));
-				LogVersionCheck(StringConverter::to_wstring(result->body));
+				LogVersionCheck(L"Status: " + std::to_wstring(result.status));
+				LogVersionCheck(StringConverter::to_wstring(result.body));
 			}
 			else
 			{
 				LogVersionCheck(L"[VersionChecker] Request connection failed: " + StringConverter::to_wstring(urlHost + urlPath));
+				LogVersionCheck(StringConverter::to_wstring(result.error));
 			}
 		}
 		catch (const std::exception& e)
@@ -113,7 +97,7 @@ void VersionChecker::RunVersionCheckThread()
 {
 	LogVersionCheck(L"RunVersionCheckThread");
 
-	httplib::Params requestParams = { CSVE_VERSIONCHECK_TARGET_URL_PARAMS };
+	HttpParams requestParams = { CSVE_VERSIONCHECK_TARGET_URL_PARAMS };
 
 	std::string responseData = VersionCheckHttpGet(CSVE_VERSIONCHECK_TARGET_URL_HOST, CSVE_VERSIONCHECK_TARGET_URL_PATH, requestParams, true);
 	if (responseData.empty())

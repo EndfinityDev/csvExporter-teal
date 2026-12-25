@@ -142,7 +142,7 @@ Each parameter entry supports these fields:
 | `tooltip` | No | Tooltip text shown on hover. |
 | `defaultValue` | No | Initial value. For strings, a text value. For booleans, `true` or `false`. |
 | `save` | No | If `true`, the user's input is saved after export and restored when the export screen is reopened. Defaults to `false`. |
-| `web` | No | Web request configuration (x64 builds only). See below. |
+| `web` | No | Web request configuration. See below. |
 
 Example — simple string and boolean parameters:
 
@@ -170,7 +170,7 @@ Example — simple string and boolean parameters:
 The values are available in Lua as `ExportParameters.StringParameters.luaName` and
 `ExportParameters.BoolParameters.luaName`.
 
-#### Web-Fetched Parameter Values (x64 only)
+#### Web-Fetched Parameter Values
 
 A parameter can optionally fetch its value from a web endpoint by adding a `web` block. This is
 useful for looking up external data during export. The `web` block supports:
@@ -229,13 +229,14 @@ fetch, install, or configure manually:
 | Library | Used for |
 |---------|----------|
 | [nlohmann/json](https://github.com/nlohmann/json) | JSON parsing — dataset and translation files |
-| [OpenSSL](https://www.openssl.org/) | HTTPS support for outbound web requests |
 | [richgel999/miniz](https://github.com/richgel999/miniz) | ZIP compression/decompression |
-| [yhirose/cpp-httplib](https://github.com/yhirose/cpp-httplib) | HTTP client |
 
 Licenses for each of these are included in their respective `thirdparty/` folder.
 
-The projects do not link against anything outside the repository.
+Outbound HTTP/HTTPS requests use the Windows-native WinHTTP API (SChannel TLS via the
+Windows certificate store), so no TLS library needs to be bundled or distributed.
+
+The projects do not link against anything outside the repository and the Windows SDK.
 
 ### Clone the repository
 ```
@@ -252,9 +253,7 @@ Open `csvExporter.sln` in Visual Studio 2022. The solution contains two projects
 | **csvExporter** | The exporter plugin loaded by Automation |
 | **Installer** | Setup program that installs the plugin and its accompanying user assets |
 
-### Choose a configuration and platform
-
-**Configurations**
+### Choose a configuration
 
 | Configuration | Description |
 |---------------|-------------|
@@ -262,13 +261,6 @@ Open `csvExporter.sln` in Visual Studio 2022. The solution contains two projects
 | `Release` | Optimized build |
 | `Debug_AlRilma` | `Debug` build for Al-Rilma version of Automation |
 | `Release_AlRilma` | `Release` build for Al-Rilma version of Automation |
-
-**Platforms**
-
-| Platform | Notes |
-|----------|-------|
-| `x64` | Full feature set, including HTTPS and remote version checking |
-| `x86` | Built without OpenSSL, so certain web features are unavailable, including remote version checking |
 
 ### Optional: enable remote version checking
 

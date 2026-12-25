@@ -41,7 +41,7 @@ struct WebValueRequestParams
 	std::wstring LuaName;
 	std::string Host;
 	std::string Path;
-	httplib::Params Params;
+	HttpParams Params;
 	ExportParamsDataType DataType;
 	ExportParamsWebResponseType ResponseType;
 	json Schema;

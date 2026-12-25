@@ -10,12 +10,10 @@ on:
 jobs:
   build:
     name: Build (Windows x64)
-    runs-on: windows-2022 # v142 + v143 toolsets and Git LFS are preinstalled on this image
+    runs-on: windows-2022 # v142 + v143 toolsets are preinstalled on this image
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          lfs: true # vendored OpenSSL x64 libraries are stored in Git LFS
 
       - name: Add MSBuild to PATH
         uses: microsoft/setup-msbuild@v2

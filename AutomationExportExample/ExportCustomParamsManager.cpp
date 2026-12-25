@@ -296,7 +296,7 @@ void ExportCustomParamsManager::ParseParameterList(const json& array, ExportCust
 					continue;
 				}
 
-				httplib::Params params;
+				HttpParams params;
 				if (web["url"].contains("params") && web["url"]["params"].is_array())
 				{
 					for (const auto& urlParam : web["url"]["params"])
@@ -317,22 +317,22 @@ void ExportCustomParamsManager::ParseParameterList(const json& array, ExportCust
 						{
 							if (paramValue.is_string())
 							{
-								params.emplace(paramName, paramValue.get<std::string>());
+								params.push_back(std::make_pair(paramName, paramValue.get<std::string>()));
 							}
 							else if (paramValue.is_number())
 							{
 								if (paramValue.is_number_float())
 								{
-									params.emplace(paramName, std::to_string(paramValue.get<float>()));
+									params.push_back(std::make_pair(paramName, std::to_string(paramValue.get<float>())));
 								}
 								else
 								{
-									params.emplace(paramName, std::to_string(paramValue.get<int>()));
+									params.push_back(std::make_pair(paramName, std::to_string(paramValue.get<int>())));
 								}
 							}
 							else if (paramValue.is_boolean())
 							{
-								params.emplace(paramName, paramValue.get<bool>() ? "true" : "false");
+								params.push_back(std::make_pair(paramName, paramValue.get<bool>() ? "true" : "false"));
 							}
 						}
 					}

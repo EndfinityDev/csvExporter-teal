@@ -12,7 +12,7 @@ The game loads the DLL at runtime via the `AuCarExportDLL` C interface defined i
 
 ```
 csvExporter.sln                  # Visual Studio solution (2 projects)
-AutomationExportExample/         # Main DLL project (csvExporter_teal_x64.dll / _x86.dll)
+AutomationExportExample/         # Main DLL project (csvExporter_teal_x64.dll)
   AutomationExportExample.vcxproj
   dllmain.cpp                    # Implements the AuCarExportDLL interface functions
   ExportManager.h/.cpp           # Core export logic (singleton AuExpManager)
@@ -29,9 +29,9 @@ AutomationExportExample/         # Main DLL project (csvExporter_teal_x64.dll / 
   PreviewSettings.h/.cpp         # Configurable preview camera/image settings
   LuaDataHeader.h/.cpp           # Lua header parsing (includes per-column Precision field)
   DataType.h/.cpp                # Data type enums and mapping tables (float, string, integer, boolean, datetime)
-  HTTPManager.h/.cpp             # HTTPS requests (x64 only, uses OpenSSL)
+  HTTPManager.h/.cpp             # HTTP/HTTPS requests (Windows-native WinHTTP/SChannel, no bundled TLS)
   JSONFileManager.h/.cpp         # JSON file loading utilities
-  VersionChecker.h/.cpp          # Checks GitHub for newer releases (x64 only)
+  VersionChecker.h/.cpp          # Checks GitHub for newer releases
   BuildDate.h                    # Compile-time date constant used as version number
   Image.h/.cpp                   # Image processing for preview textures
   DDSHeader.h/.cpp               # DDS texture format handling
@@ -39,7 +39,7 @@ AutomationExportExample/         # Main DLL project (csvExporter_teal_x64.dll / 
   Resources/                     # Bundled default Lua/dataset/translation/UI-translation files
   csvExporter.rc                 # Win32 resource script
   stdafx.h/.cpp                  # Precompiled header
-Installer/                       # Installer EXE project (Installer_x64.exe / _x86.exe)
+Installer/                       # Installer EXE project (Installer_x64.exe)
   Installer.vcxproj
   Main.cpp                       # Win32 GUI installer (finds game folder, extracts DLLs)
   InstallationManager.h/.cpp     # ZIP extraction from embedded resources
@@ -58,16 +58,14 @@ Include/                         # Game API headers (DO NOT MODIFY — shared wi
   AuCarExportDLL_AlRilma.h
 thirdparty/                      # Vendored dependencies (no external fetch needed)
   nlohmann/json/                 # JSON parsing
-  openssl/                      # TLS for HTTPS (x64 libs only)
   richgel999/miniz/             # ZIP compression (used by Installer)
-  yhirose/cpp-httplib/          # HTTP client library
 Example_UserFiles/               # Example user customization files shipped with distribution
 Docs/                            # ReadMe.txt distributed to users
 PropertySheets/                  # MSBuild property sheets
   LocalSecrets.props.example     # Template for optional build secrets (not required)
 BuildPackage.py                  # Interactive script: packages final distribution files
 BuildInstallerPackage.py         # Non-interactive: creates binaries.zip/userfiles.zip for installer
-BuildSolution.py                 # Convenience script: builds Release x64 + x86
+BuildSolution.py                 # Convenience script: builds Release x64
 ```
 
 ---
@@ -85,11 +83,12 @@ BuildSolution.py                 # Convenience script: builds Release x64 + x86
 
 | Configuration | Purpose |
 |---|---|
-| `Release\|x64` | Optimized, full features (HTTPS, version checking) |
-| `Release\|x86` | Optimized, no OpenSSL (no HTTPS/version check) |
-| `Release_AlRilma\|x64` | Same but for Al-Rilma game version |
-| `Release_AlRilma\|x86` | Same but for Al-Rilma game version, 32-bit |
-| `Debug\|*` | Debug builds (same platform split) |
+| `Release\|x64` | Optimized build |
+| `Release_AlRilma\|x64` | Optimized build for Al-Rilma game version |
+| `Debug\|x64` | Debug build |
+| `Debug_AlRilma\|x64` | Debug build for Al-Rilma game version |
+
+All configurations build for x64 with the full feature set (HTTPS, version checking).
 
 ### Building from Command Line
 
@@ -98,27 +97,25 @@ MSBuild path (adjust to your VS installation):
 K:\VisualStudio\MSBuild\Current\Bin\MSBuild.exe csvExporter.sln /p:Configuration=Release /p:Platform=x64 /v:minimal /nologo
 ```
 
-Both `.vcxproj` files contain a `BuildOtherPlatform` target that automatically builds the opposite platform after each build completes. This ensures both x64 and x86 outputs are always fresh. A `_SkipCrossPlatformBuild=true` guard prevents infinite recursion.
-
 **Important**: When invoking MSBuild directly on a `.vcxproj` (not the `.sln`), you must pass `/p:SolutionDir=<path-to-solution-dir>` explicitly, or include/library paths will resolve incorrectly.
 
 ### Output Locations
 
 | Artifact | Path |
 |---|---|
-| DLL (Terso+) | `Builds\Release\csvExporter_teal_{x64,x86}.dll` |
-| DLL (Al-Rilma) | `Builds\Release_AlRilma\csvExporter_teal_{x64,x86}.dll` |
-| Installer EXEs | `Builds\Installer\{Release,Release_AlRilma}\Installer_{x64,x86}.exe` |
-| Distribution (Terso+) | `Builds\.Distribution\csvExporter_teal.zip`, `..._Installer_{x64,x86}.exe` |
-| Distribution (Al-Rilma) | `Builds\.Distribution_AlRilma\csvExporter_teal_AlRilma.zip`, `..._Installer_{x64,x86}_AlRilma.exe` |
+| DLL (Terso+) | `Builds\Release\csvExporter_teal_x64.dll` |
+| DLL (Al-Rilma) | `Builds\Release_AlRilma\csvExporter_teal_x64.dll` |
+| Installer EXEs | `Builds\Installer\{Release,Release_AlRilma}\Installer_x64.exe` |
+| Distribution (Terso+) | `Builds\.Distribution\csvExporter_teal.zip`, `csvExporter_teal_Installer_x64.exe` |
+| Distribution (Al-Rilma) | `Builds\.Distribution_AlRilma\csvExporter_teal_AlRilma.zip`, `csvExporter_teal_Installer_x64_AlRilma.exe` |
 
 ### Distribution Packaging Flow
 
-1. Build csvExporter for both platforms (automatic via cross-platform target)
-2. Build Installer — its pre-build step runs `BuildInstallerPackage.py`, which creates `binaries.zip` (both DLLs) and `userfiles.zip` (example files) in `Builds\.Distribution{appendix}\Installer\`. These get compiled into the Installer EXE as Win32 resources.
-3. Run `BuildPackage.py` interactively (select 1 for Terso+, 2 for Al-Rilma) — creates the manual-install ZIP and copies the Installer EXEs into the distribution folder.
+1. Build csvExporter for the desired game version (`Release` or `Release_AlRilma`)
+2. Build Installer — its pre-build step runs `BuildInstallerPackage.py`, which creates `binaries.zip` (containing `csvExporter_teal_x64.dll`) and `userfiles.zip` (example files) in `Builds\.Distribution{appendix}\Installer\`. These get compiled into the Installer EXE as Win32 resources.
+3. Run `BuildPackage.py` interactively (select 1 for Terso+, 2 for Al-Rilma) — creates the manual-install ZIP and copies the Installer EXE into the distribution folder.
 
-To produce all 6 distribution files non-interactively:
+To produce all 4 distribution files non-interactively:
 ```powershell
 echo "1" | py BuildPackage.py   # Terso+
 echo "2" | py BuildPackage.py   # Al-Rilma
@@ -165,11 +162,11 @@ Constants are defined in `ExportManager.cpp`:
 
 ### Custom Parameters System
 
-Users can define custom string/boolean export parameters via JSON files in `.ExportParams\`. These are loaded by `ExportCustomParamsManager::LoadParameterJSONs()` and displayed alongside built-in parameters. Parameter values can optionally be fetched from the web (x64 only). Preferences for these params are saved/loaded via `ExportCustomStringParamPrefs` and `ExportCustomBoolParamPrefs` in `ExportCustomParams.h`.
+Users can define custom string/boolean export parameters via JSON files in `.ExportParams\`. These are loaded by `ExportCustomParamsManager::LoadParameterJSONs()` and displayed alongside built-in parameters. Parameter values can optionally be fetched from the web. Preferences for these params are saved/loaded via `ExportCustomStringParamPrefs` and `ExportCustomBoolParamPrefs` in `ExportCustomParams.h`.
 
 ### Version Checking
 
-`VersionChecker.cpp` queries the GitHub API for the latest release. Only compiled in for x64 (requires OpenSSL). Uses `HTTPManager` for HTTPS requests. Log file: `CSVExporterTeal-VersionCheck.log`.
+`VersionChecker.cpp` queries the GitHub API for the latest release. Uses `HTTPManager` for HTTP requests (Windows-native WinHTTP with SChannel TLS). Log file: `CSVExporterTeal-VersionCheck.log`.
 
 ### Logging
 
@@ -259,25 +256,12 @@ All C++ source files use **tabs** for indentation. The `single_find_and_replace`
 
 Several headers define `static const` globals (e.g., `LOGGER_PATH` in `Logger.h`, `CSVDataTypeMap` in `DataType.h`, `JSONSchemaResultTypeMap` in `ExportPrefs.h`). These create duplicate copies per translation unit. Without C++17 `inline`, the proper fix would be moving definitions to `.cpp` files with `extern` declarations, but this has not been done. COMDAT folding handles deduplication in practice for these small constants.
 
-### x86 Limitations
-
-The x86 build does NOT define `CPPHTTPLIB_OPENSSL_SUPPORT` and does NOT link against OpenSSL. This means:
-- No HTTPS support
-- No version checking
-- Web-based custom parameter fetching is unavailable
-
-Only the x64 DLL has full functionality.
-
 ### Precompiled Headers
 
 The csvExporter project uses precompiled headers (`stdafx.h`). Rules:
 - All `.cpp` files must have `#include "stdafx.h"` as their **absolute first** include line
 - Header files (`.h`) included by those `.cpp` files must **NOT** re-include `stdafx.h` — this breaks the PCH mechanism
 - New `.cpp` files must either use `#include "stdafx.h"` as their first include or be configured to skip PCH in the `.vcxproj`
-
-### Win32 vs x64 Platform Naming
-
-In the `.vcxproj` files, the 32-bit platform is named `Win32` internally, but the solution maps it to `x86`. When passing `/p:Platform=` to MSBuild for the project directly, use `Win32` for 32-bit.
 
 ### Pre-existing Indentation Issues in ExportManager.h
 
@@ -302,7 +286,7 @@ These headers are shared with the game's source code. Changing them will break c
    <ClInclude Include="YourFile.h" />
    ```
 5. If the `.cpp` doesn't need PCH, add a `<PrecompiledHeader>` override like `dllmain.cpp` has
-6. Rebuild all 4 release configurations to verify
+6. Rebuild both release configurations (`Release|x64` and `Release_AlRilma|x64`) to verify
 
 ### Modifying the Plugin Interface Behavior
 
@@ -324,9 +308,9 @@ To test multi-car append behavior:
 
 ### Creating a Release
 
-1. Build all 4 release configurations (or just `Release|x64` and `Release_AlRilma|x64` — cross-platform targets handle the rest)
+1. Build both release configurations (`Release|x64` and `Release_AlRilma|x64`)
 2. Run `BuildPackage.py` for both variants
-3. Verify 6 files in `Builds\.Distribution\` and `Builds\.Distribution_AlRilma\`
+3. Verify 2 files in each of `Builds\.Distribution\` and `Builds\.Distribution_AlRilma\`
 4. Create a GitHub release with the distribution files attached
 
 ---
