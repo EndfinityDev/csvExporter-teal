@@ -1,7 +1,7 @@
 # CSVExporter Teal
 
 An exporter plugin for [Automation: The Car Company Tycoon Game](https://automationgame.com/)
-that exports car data to CSV, JSON, or XML files for use in spreadsheets, analysis tools, and other
+that exports car data to CSV, JSON, JSONL, or XML files for use in spreadsheets, analysis tools, and other
 external workflows.
 
 This is a vibecoded version of [CSVExporter 2](https://github.com/EndfinityDev/csvExporter),
@@ -11,12 +11,12 @@ which itself is a heavily reworked edition of the original [Exporter SDK](https:
 
 ## Features
 
-- Export any car's data to CSV, JSON, or XML files
+- Export any car's data to CSV, JSON, JSONL, or XML files
 - Combine multiple cars into a single file by reusing the same file name
 - Fully customizable via Lua scripts, dataset definitions, and translation files
 - Locale-aware formatting (e.g. export decimal numbers with comma separators)
 - Custom export parameters that can optionally fetch values from the internet
-- Multiple output formats: CSV (with RFC 4180 quoting), JSON, and XML
+- Multiple output formats: CSV (with RFC 4180 quoting), JSON, JSONL, and XML
 - Configurable number precision per column in dataset definitions
 - New data types: INTEGER, BOOL, DATETIME for better type fidelity
 - Auto-open export folder after successful export
@@ -60,7 +60,7 @@ Example user files are extracted to:
 | **Car Name** | The name of the car displayed in its row in the CSV file. |
 | **File Name** | The name of the output file the data is exported to. Reuse the same name across multiple cars to export them into one file. |
 | **CSV Delimiter** | The character(s) used to separate columns of data in the CSV file. |
-| **Output Format** | The output file format: `csv`, `json`, or `xml`. Defaults to `csv`. |
+| **Output Format** | The output file format: `csv`, `json`, `jsonl`, or `xml`. Defaults to `csv`. |
 | **Lua File** | The name of the Lua code file in the user data folder, executed during export. `.lua` extension is added automatically if omitted. Leave blank to use the default. Multiple names can be given, separated by commas, loaded in order. `*` injects the default file into the order. |
 | **Dataset File** | The name of the dataset JSON file that pairs Lua data to CSV columns. `.json` extension added automatically. Leave blank for default. Multiple names comma-separated, loaded in order. `*` injects the default. |
 | **Translations File** | The name of the translations JSON file used to convert internal Automation strings into readable versions. `.json` extension added automatically. Leave blank for default. Multiple names comma-separated, loaded in order. `*` injects the default. |
@@ -267,7 +267,7 @@ Open `csvExporter.sln` in Visual Studio 2022. The solution contains two projects
 The repository ships `LocalSecrets.props.example`. To enable the web requests used to
 check for newer plugin versions:
 
-1. Copy `LocalSecrets.props.example` to `LocalSecrets.props`
+1. Copy `PropertySheets\LocalSecrets.props.example` to `PropertySheets\LocalSecrets.props`
 2. Fill in the settings it describes
 
 `LocalSecrets.props` is **not** required — if it is absent the projects build normally,

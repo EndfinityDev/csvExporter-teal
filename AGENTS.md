@@ -42,11 +42,11 @@ Installer pre-build step (`BuildInstallerPackage.py`) creates `binaries.zip`/`us
 
 - **`dllmain.cpp`** — exported interface functions (`extern "C"`, version 32); delegates to **`AuExpManager`** (`ExportManager.h/.cpp`), a singleton created in `BeginExport`, destroyed in `FreeAllData`. All export state lives there.
 - **Export lifecycle:** game queries name/version/params → `BeginExport` → data fed (`AddLuaFloatData`, `AddLuaStringData`, `AddLuaFiles`, `AddPreviewImage`) → `EndExport` → poll `IsExportInProgress` → `FreeAllData`.
-- **Output managers:** `CSVManager`, `JsonManager`, `JsonLinesManager`, `XmlManager` — constructed by `ExportManager::BuildSingleFile()`. All support appending multiple cars; `m_RequireSameCSVHeader` gates header validation (`CheckSameHeader()` in JSON/JSONL/XML managers shows a `MessageBoxManager` error on mismatch).
+- **Output managers:** `CSVManager`, `JsonManager`, `JsonLinesManager`, `XmlManager` — constructed by `ExportManager::BuildSingleFile()`. All support appending multiple cars; `m_RequireSameCSVHeader` gates header validation (each manager's `CheckSameHeader()` shows a `MessageBoxManager` error on mismatch).
 - **`FileUtils.h`** — shared encoding helpers: `ReadTextFile`, `WriteTextFile`, `DetectTextFileEncoding` (see Encoding).
-- **User data:** `%LOCALAPPDATA%\AutomationGame\CSVExporter Teal\` — `Exports\`, `UserFiles\` (Lua/datasets/translations, `.ExportParams\` custom params, `Exports\manifest.json` history), `.ExportPrefs\CSVExporterTeal.prefs` (versioned migration V0→V3), `PreviewSettings.json` (auto-created with defaults).
+- **User data:** `%LOCALAPPDATA%\AutomationGame\CSVExporter Teal\` — `Exports\`, `UserFiles\` (Lua/datasets/translations, `.ExportParams\` custom params, `Exports\manifest.json` history), `PreviewSettings.json` (auto-created with defaults). Prefs: `%LOCALAPPDATA%\AutomationGame\ExporterPrefs\CSVExporterTeal.prefs` (versioned migration V0→V3); version-check throttle file `CSVExporterTeal.tsc` lives in the same folder.
 - **UI strings:** `UiTranslations` loads embedded `Resources/ui_translations.json` (resource 104); languages EN/DE/FR/RU/ZH, fallback chain to English then hardcoded default in `dllmain.cpp`.
-- **Logging:** `Logger` singleton, 1 MB rotation ×5 backups. Logs: `CSVExporterTeal.log`, `-PreInit.log`, `-VersionCheck.log` in the AppData root.
+- **Logging:** `Logger` singleton, 1 MB rotation ×5 backups. Logs: `CSVExporterTeal.log`, `-PreInit.log`, `-VersionCheck.log` in `%LOCALAPPDATA%\AutomationGame\CSVExporter Teal\Logs\`.
 - **Networking:** `HTTPManager` (native WinHTTP/SChannel, 10 MB body cap) used by `VersionChecker`. No bundled TLS library.
 - **Vendored deps:** `thirdparty/nlohmann/json`, `thirdparty/richgel999/miniz`. No external fetch.
 
